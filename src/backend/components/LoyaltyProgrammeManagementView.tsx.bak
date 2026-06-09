@@ -1,0 +1,292 @@
+'use client'
+
+import React from 'react';
+import type { 
+  CustomerFilter, 
+  CustomerRewardState, 
+  AdjustmentType 
+} from '@/backend/actions/LoyaltyProgrammeManagement';
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Card, CardHeader, CardTitle, CardContent, CardFooter, CardDescription } from "@/components/ui/card";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { 
+  LoyaltyProgrammeManagementState, 
+  LoyaltyProgrammeManagementHandlers 
+} from '@/backend/hooks/useLoyaltyProgrammeManagement';
+
+const FILTER_LABELS: Record<CustomerFilter, string> = {
+  ALL: 'View All Customers',
+  REDEEMABLE: 'View Redeemable',
+};
+
+const REWARD_STATE_LABELS: Record<CustomerRewardState, string> = {
+  NOT_AVAILABLE: 'Not Available',
+  REDEEMABLE: 'Redeemable',
+};
+
+const ADJUSTMENT_TYPE_LABELS: Record<AdjustmentType, string> = {
+  ADD: 'Add Points',
+  DEDUCT: 'Deduct Points',
+};
+
+interface Props {
+  state: LoyaltyProgrammeManagementState;
+  handlers: LoyaltyProgrammeManagementHandlers;
+}
+
+export const LoyaltyProgrammeManagementView = ({ state, handlers }: Props) => {
+  return (
+    <main>
+      <header>
+        <div>
+          <span>Loyalty System State: </span>
+          <Badge variant={state.programme?.is_active ? "default" : "secondary"}>
+            {state.programmeLoading ? 'Loading...' : state.programme?.is_active ? 'ACTIVE' : 'INACTIVE'}
+          </Badge>
+        </div>
+      </header>
+
+      <section>
+        {/* Left Column: Programme Configuration Panel */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Programme Rules & Settings</CardTitle>
+            <CardDescription>Configure loyalty thresholds and rules</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {state.programmeLoading ? (
+              <div>
+                <Skeleton />
+                <Skeleton />
+                <Skeleton />
+              </div>
+            ) : !state.programme ? (
+              <div>No programme configuration found.</div>
+            ) : (
+              <form onSubmit={e => { e.preventDefault(); handlers.saveProgramme(); }}>
+                <fieldset disabled={state.isSavingProgramme}>
+                  <div>
+                    <Label htmlFor="rewardPointsCost">Points Required per Reward</Label>
+                    <Input 
+                      id="rewardPointsCost" 
+                      type="number" 
+                      min="1"
+                      value={state.programmeForm.rewardPointsCost} 
+                      onChange={e => handlers.handleProgrammeFormChange('rewardPointsCost', e.target.value === '' ? '' : Number(e.target.value))} 
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="pointsPerCompletedOrder">Points Earned per Completed Order</Label>
+                    <Input 
+                      id="pointsPerCompletedOrder" 
+                      type="number"
+                      min="0"
+                      value={state.programmeForm.pointsPerCompletedOrder} 
+                      onChange={e => handlers.handleProgrammeFormChange('pointsPerCompletedOrder', e.target.value === '' ? '' : Number(e.target.value))} 
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="rewardDescription">Reward Description</Label>
+                    <Input 
+                      id="rewardDescription" 
+                      type="text" 
+                      value={state.programmeForm.rewardDescription} 
+                      onChange={e => handlers.handleProgrammeFormChange('rewardDescription', e.target.value)} 
+                    />
+                  </div>
+                  <div>
+                    <Label>Reward Rule Logic</Label>
+                    <Card>
+                      <CardContent>
+                        <p>Type: {state.programme.reward_meta?.type || 'Standard'}</p>
+                        <p>Applies to: {state.programme.reward_meta?.applicableCategory || 'ANY'}</p>
+                        <p>Max Free Items: {state.programme.reward_meta?.maxFreeItems || '1'}</p>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </fieldset>
+              </form>
+            )}
+          </CardContent>
+          <CardFooter>
+            <Button 
+              disabled={state.programmeLoading || !state.programme || state.isSavingProgramme} 
+              onClick={handlers.saveProgramme}
+            >
+              {state.isSavingProgramme ? 'Saving...' : 'Save Programme Configuration'}
+            </Button>
+          </CardFooter>
+        </Card>
+
+        {/* Right Column: Customer Loyalty Workspace */}
+        <section>
+          <Card>
+            <CardHeader>
+              <div>
+                <Input 
+                  placeholder="Find customer by name or phone..." 
+                  value={state.searchInput}
+                  onChange={handlers.handleSearchInputChange}
+                  onCompositionStart={handlers.handleSearchCompositionStart}
+                  onCompositionEnd={handlers.handleSearchCompositionEnd}
+                />
+                <Select value={state.customerFilter} onValueChange={handlers.handleFilterChange}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Filter..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">{FILTER_LABELS['ALL']}</SelectItem>
+                    <SelectItem value="REDEEMABLE">{FILTER_LABELS['REDEEMABLE']}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {state.customersLoading ? (
+                <div>
+                  <Skeleton />
+                  <Skeleton />
+                  <Skeleton />
+                </div>
+              ) : state.customers.length === 0 ? (
+                <div>No customers match the current criteria.</div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Customer Details</TableHead>
+                      <TableHead>Balance</TableHead>
+                      <TableHead>Progress</TableHead>
+                      <TableHead>State</TableHead>
+                      <TableHead>Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {state.customers.map(c => (
+                      <TableRow key={c.customer_id} data-selected={state.selectedCustomer?.customer_id === c.customer_id ? "true" : "false"}>
+                        <TableCell>
+                          <div>{c.customer_name}</div>
+                          <div>{c.customer_phone}</div>
+                        </TableCell>
+                        <TableCell>{c.loyalty_points}</TableCell>
+                        <TableCell>
+                          <Progress value={c.reward_progress} />
+                          <span>{c.reward_progress}%</span>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={c.reward_state === 'REDEEMABLE' ? "default" : "secondary"}>
+                            {REWARD_STATE_LABELS[c.reward_state]}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="secondary" 
+                            size="sm" 
+                            onClick={() => handlers.handleSelectCustomer(c.customer_id)}
+                          >
+                            Select
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+              {state.customerTotal > 0 && (
+                <nav>
+                  <Button 
+                    variant="outline" 
+                    disabled={state.customerPage <= 1 || state.customersLoading} 
+                    onClick={() => handlers.setPage(state.customerPage - 1)}
+                  >
+                    Prev
+                  </Button>
+                  <span> Page {state.customerPage} of {state.totalPages} </span>
+                  <Button 
+                    variant="outline" 
+                    disabled={state.customerPage >= state.totalPages || state.customersLoading} 
+                    onClick={() => handlers.setPage(state.customerPage + 1)}
+                  >
+                    Next
+                  </Button>
+                </nav>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Manual Adjustment Desk (Docked) */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Manual Adjustment Desk</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {state.targetCustomerLoading ? (
+                <div><Skeleton /></div>
+              ) : !state.selectedCustomer ? (
+                <div>Please select a customer from the grid above to adjust points.</div>
+              ) : (
+                <form onSubmit={e => { e.preventDefault(); handlers.submitAdjustment(); }}>
+                  <fieldset disabled={state.isAdjusting}>
+                    <div>
+                      <Label>Target Customer: {state.selectedCustomer.customer_name} (Balance: {state.selectedCustomer.loyalty_points})</Label>
+                    </div>
+                    <div>
+                      <RadioGroup 
+                        value={state.adjustmentForm.type} 
+                        onValueChange={(val: AdjustmentType) => handlers.handleAdjustmentFormChange('type', val)}
+                      >
+                        <div>
+                          <RadioGroupItem value="ADD" id="adjust-add" />
+                          <Label htmlFor="adjust-add">{ADJUSTMENT_TYPE_LABELS['ADD']}</Label>
+                        </div>
+                        <div>
+                          <RadioGroupItem value="DEDUCT" id="adjust-deduct" />
+                          <Label htmlFor="adjust-deduct">{ADJUSTMENT_TYPE_LABELS['DEDUCT']}</Label>
+                        </div>
+                      </RadioGroup>
+                    </div>
+                    <div>
+                      <Label htmlFor="adjustmentAmount">Adjustment Amount</Label>
+                      <Input 
+                        id="adjustmentAmount" 
+                        type="number" 
+                        min="1"
+                        value={state.adjustmentForm.amount}
+                        onChange={e => handlers.handleAdjustmentFormChange('amount', e.target.value === '' ? '' : Number(e.target.value))}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="adjustmentReason">Reason Code & Detail</Label>
+                      <Input 
+                        id="adjustmentReason" 
+                        type="text" 
+                        placeholder="e.g. Compensation, Manual fix"
+                        value={state.adjustmentForm.reason}
+                        onChange={e => handlers.handleAdjustmentFormChange('reason', e.target.value)}
+                      />
+                    </div>
+                  </fieldset>
+                </form>
+              )}
+            </CardContent>
+            <CardFooter>
+              <Button 
+                disabled={!state.selectedCustomer || state.isAdjusting || state.targetCustomerLoading} 
+                onClick={handlers.submitAdjustment}
+              >
+                {state.isAdjusting ? 'Executing...' : 'Confirm Manual Adjustment'}
+              </Button>
+            </CardFooter>
+          </Card>
+        </section>
+      </section>
+    </main>
+  );
+};

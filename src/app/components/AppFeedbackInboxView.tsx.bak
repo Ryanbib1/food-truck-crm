@@ -1,0 +1,91 @@
+'use client'
+
+import React from 'react';
+import { ChefHat } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { AppFeedbackInboxState, AppFeedbackInboxHandlers } from '@/app/hooks/useAppFeedbackInbox';
+
+interface Props {
+  state: AppFeedbackInboxState;
+  handlers: AppFeedbackInboxHandlers;
+}
+
+export const AppFeedbackInboxView = ({ state, handlers }: Props) => {
+  const { stats, isLoading } = state;
+  const { handleNavigateToCustomerList } = handlers;
+
+  if (isLoading) {
+    return (
+      <main>
+        <p>Loading feedback inbox...</p>
+      </main>
+    );
+  }
+
+  return (
+    <main>
+      <header>
+        <h1>Guest Feedback</h1>
+        <p>Listen, respond, and perfect the potato.</p>
+        
+        <section>
+          {stats ? (
+            <div>
+              <Badge variant="outline">
+                {stats.unread_count} Unread
+              </Badge>
+              <Badge variant="outline">
+                Rating: {stats.average_rating !== null ? stats.average_rating : '--'}
+              </Badge>
+            </div>
+          ) : (
+            <p>Statistics unavailable</p>
+          )}
+        </section>
+      </header>
+
+      <section>
+        <Tabs defaultValue="all">
+          <TabsList>
+            <TabsTrigger value="all">All Reviews</TabsTrigger>
+            <TabsTrigger value="needs_reply">Needs Reply</TabsTrigger>
+            <TabsTrigger value="praise">Praise</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        
+        <div>
+          <Input 
+            type="search" 
+            placeholder="Search feedback..." 
+            disabled 
+          />
+        </div>
+      </section>
+
+      <section>
+        <Card>
+          <CardHeader>
+            <ChefHat aria-hidden="true" />
+            <CardTitle>The Inbox is Baking...</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p>
+              We're currently preparing a dedicated space for you to review guest feedback, 
+              handle replies with grace, and track satisfaction. Soon, all direct customer 
+              thoughts will arrive piping hot right here.
+            </p>
+          </CardContent>
+          <CardFooter>
+            <Button onClick={handleNavigateToCustomerList} variant="default" size="default">
+              View Customer List
+            </Button>
+          </CardFooter>
+        </Card>
+      </section>
+    </main>
+  );
+};

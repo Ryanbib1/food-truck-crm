@@ -1,0 +1,190 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../prisma-generated/client"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = "mysql://root:pzprod@database-prod-lts.cluster-c7wk8uc6itjv.us-west-2.rds.amazonaws.com:3306/proj_9199689c_snap_20260603_065242_454"
+}
+
+enum user_role {
+  STAFF
+  ADMIN
+}
+
+enum payment_method {
+  CASH
+  CREDIT_CARD
+  ZELLE
+}
+
+enum order_status {
+  TODO
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+enum menu_item_category {
+  BASE
+  TOPPING
+}
+
+enum stock_state {
+  IN_STOCK
+  OUT_OF_STOCK
+}
+
+model account_user {
+  id          String    @id @default(uuid()) @db.VarChar(36)
+  account     String    @unique @db.VarChar(50)
+  password    String    @db.VarChar(255)
+  email       String    @unique @db.VarChar(100)
+  role        user_role
+  displayName String    @db.VarChar(100)
+  phone       String?   @db.VarChar(30)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+
+  createdOrders sale_order[] @relation("orderCreatedBy")
+}
+
+model customer {
+  id                String          @id @default(uuid()) @db.VarChar(36)
+  name              String          @db.VarChar(100)
+  phone             String          @unique @db.VarChar(30)
+  email             String?         @db.VarChar(100)
+  dietaryNotesText  String?         @db.Text
+  dietaryTags       Json? // 饮食标签数组，格式: ["DAIRY_FREE","CLEAN_INGREDIENTS_ONLY","EXTRA_BUTTER"]
+  paymentPreference payment_method?
+  loyaltyPoints     Int             @default(0) // 忠诚度积分（X点）
+  visitCount        Int             @default(0) // 到店次数（X次）
+  lastVisitAt       DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @default(now()) @updatedAt
+
+  orders         sale_order[]
+  loyaltyLedgers loyalty_ledger[]
+  smsFeedbacks   sms_feedback[]
+}
+
+model sale_order {
+  id                    String         @id @default(uuid()) @db.VarChar(36)
+  orderNumber           String         @unique @db.VarChar(40)
+  customerId            String?        @db.VarChar(36) // FK → customer.id
+  createdById           String         @db.VarChar(36) // FK → account_user.id
+  status                order_status   @default(TODO)
+  paymentMethod         payment_method
+  subtotalPrice         Decimal        @db.Decimal(10, 2) // 订单小计（X元）
+  rewardDiscountPrice   Decimal        @default(0) @db.Decimal(10, 2) // 奖励抵扣金额（X元）
+  totalPrice            Decimal        @db.Decimal(10, 2) // 订单总价（X元）
+  rewardApplied         Boolean        @default(false)
+  loyaltyPointsEarned   Int            @default(0) // 本单获得积分（X点）
+  loyaltyPointsRedeemed Int            @default(0) // 本单消耗积分（X点）
+  buildTitle            String         @db.VarChar(150)
+  customerSnapshot      Json? // 下单时客户快照，格式: {"name":"客户名","phone":"","dietaryNotesText":"","dietaryTags":["DAIRY_FREE"],"paymentPreference":"CASH","loyaltyPointsBefore":12}
+  pricingSnapshot       Json // 价格快照，格式: {"base":{"id":"","name":"","unitPrice":6.50},"toppings":[{"id":"","name":"","unitPrice":1.20}],"subtotalPrice":8.90,"rewardDiscountPrice":1.20,"totalPrice":7.70}
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @default(now()) @updatedAt
+  completedAt           DateTime?
+  cancelledAt           DateTime?
+
+  customer         customer?          @relation(fields: [customerId], references: [id])
+  createdBy        account_user       @relation("orderCreatedBy", fields: [createdById], references: [id])
+  items            sale_order_item[]
+  loyaltyLedgers   loyalty_ledger[]
+  locationContexts location_context[]
+}
+
+model sale_order_item {
+  id             String             @id @default(uuid()) @db.VarChar(36)
+  orderId        String             @db.VarChar(36) // FK → sale_order.id
+  menuItemId     String?            @db.VarChar(36) // FK → menu_item.id
+  category       menu_item_category
+  itemName       String             @db.VarChar(120)
+  unitPrice      Decimal            @db.Decimal(10, 2) // 下单时单价（X元）
+  quantity       Int                @default(1) // 数量（X个）
+  lineTotalPrice Decimal            @db.Decimal(10, 2) // 行总价（X元）
+  isRewardFree   Boolean            @default(false)
+  sortOrder      Int                @default(0) // 排序序号
+  snapshot       Json? // 菜品快照，格式: {"originalMenuItemId":"","stockState":"IN_STOCK","category":"TOPPING"}
+
+  order    sale_order @relation(fields: [orderId], references: [id])
+  menuItem menu_item? @relation(fields: [menuItemId], references: [id])
+
+  @@index([orderId])
+  @@index([menuItemId])
+}
+
+model menu_item {
+  id              String             @id @default(uuid()) @db.VarChar(36)
+  name            String             @unique @db.VarChar(120)
+  category        menu_item_category
+  price           Decimal            @db.Decimal(10, 2) // 售价（X元）
+  stockState      stock_state        @default(IN_STOCK)
+  isPremiumReward Boolean            @default(false)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @default(now()) @updatedAt
+
+  orderItems sale_order_item[]
+}
+
+model loyalty_programme {
+  id                      String   @id @default(uuid()) @db.VarChar(36)
+  name                    String   @default("Default Programme") @db.VarChar(100)
+  isActive                Boolean  @default(true)
+  pointsPerCompletedOrder Int      @default(1) // 每笔完成订单获得积分（X点）
+  rewardPointsCost        Int      @default(10) // 兑换奖励消耗积分（X点）
+  rewardDescription       String   @db.VarChar(255)
+  rewardMeta              Json? // 奖励规则，格式: {"type":"FREE_PREMIUM_TOPPING","applicableCategory":"TOPPING","maxFreeItems":1}
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @default(now()) @updatedAt
+}
+
+model loyalty_ledger {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  customerId   String   @db.VarChar(36) // FK → customer.id
+  orderId      String?  @db.VarChar(36) // FK → sale_order.id
+  changePoints Int // 积分变动（X点，正负皆可）
+  balanceAfter Int // 变动后余额（X点）
+  reasonCode   String   @db.VarChar(50)
+  reasonDetail String?  @db.VarChar(255)
+  createdAt    DateTime @default(now())
+
+  customer customer    @relation(fields: [customerId], references: [id])
+  order    sale_order? @relation(fields: [orderId], references: [id])
+
+  @@index([customerId, createdAt])
+  @@index([orderId])
+}
+
+model location_context {
+  id               String   @id @default(uuid()) @db.VarChar(36)
+  orderId          String   @db.VarChar(36) // FK → sale_order.id
+  gpsLat           Decimal? @db.Decimal(9, 6) // 订单地点纬度
+  gpsLong          Decimal? @db.Decimal(9, 6) // 订单地点经度
+  tempF            Decimal? @db.Decimal(5, 2) // 订单完成时温度（华氏）
+  weatherCondition String?  @db.VarChar(120) // OpenWeather 当前天气条件
+  capturedAt       DateTime @default(now())
+
+  order sale_order @relation(fields: [orderId], references: [id])
+
+  @@index([orderId, capturedAt])
+}
+
+model sms_feedback {
+  id             String   @id @default(uuid()) @db.VarChar(36)
+  customerId     String   @db.VarChar(36) // FK → customer.id
+  smsBody        String   @db.Text // 原始短信内容
+  sentimentScore Int // 反馈情绪分值（1-5）
+  actionableNeed String   @db.VarChar(255) // 结构化可执行需求，例如 wants more spicy mayo
+  receivedAt     DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  customer customer @relation(fields: [customerId], references: [id])
+
+  @@index([customerId, receivedAt])
+}

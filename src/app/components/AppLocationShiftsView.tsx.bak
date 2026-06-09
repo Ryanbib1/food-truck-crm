@@ -1,0 +1,84 @@
+'use client'
+
+import React from 'react';
+import { Button } from "@/components/ui/button";
+import { Calendar, Users, MapPin } from "lucide-react";
+import type { AppLocationShiftsState, AppLocationShiftsHandlers } from '@/app/hooks/useAppLocationShifts';
+
+interface Props {
+  state: AppLocationShiftsState;
+  handlers: AppLocationShiftsHandlers;
+}
+
+export const AppLocationShiftsView = ({ state, handlers }: Props) => {
+  const { isLoading, pageData } = state;
+  const { handleBackToDashboard } = handlers;
+
+  // ===== Render Logic =====
+  if (isLoading) {
+    return (
+      <div>
+        <p>Loading module...</p>
+      </div>
+    );
+  }
+
+  if (!pageData || !pageData.isAccessible) {
+    return (
+      <div>
+        <p>Module currently unavailable.</p>
+        <Button onClick={handleBackToDashboard} variant="default">
+          Back to Dashboard
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <article>
+      <header>
+        <h1>Location Shifts</h1>
+        <h2>Fleet Operations & Pitch Planning</h2>
+      </header>
+
+      <main>
+        <div>
+          {/* Visual Centrepiece (Hero Graphic) placeholder mapping */}
+          <MapPin size={48} />
+        </div>
+
+        <section>
+          <span>Currently Baking...</span>
+          <h3>New Scheduling Workspace</h3>
+          <p>{pageData.placeholderMessage}</p>
+
+          <ul>
+            <li>
+              <Calendar />
+              <span>Plan weekly street locations</span>
+            </li>
+            <li>
+              <Users />
+              <span>Assign crew to daily shifts</span>
+            </li>
+            <li>
+              <MapPin />
+              <span>Track market pitch fees</span>
+            </li>
+          </ul>
+        </section>
+      </main>
+
+      <footer>
+        {/* Primary CTA button text strictly <= 20 chars per rules */}
+        <Button 
+          onClick={handleBackToDashboard} 
+          variant="default" 
+          size="lg"
+        >
+          Back to Dashboard
+        </Button>
+      </footer>
+    </article>
+  );
+};

@@ -1,0 +1,232 @@
+'use client'
+
+import React from 'react';
+import type { OrderStatus, PaymentMethod } from '@/app/actions/AppTruckDashboard';
+import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
+import type { AppTruckDashboardState, AppTruckDashboardHandlers } from '@/app/hooks/useAppTruckDashboard';
+
+interface Props {
+  state: AppTruckDashboardState;
+  handlers: AppTruckDashboardHandlers;
+}
+
+// ===== Enumeration Mappings =====
+const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  TODO: 'To Do',
+  IN_PROGRESS: 'In Progress',
+  DONE: 'Done',
+  CANCELLED: 'Cancelled'
+};
+
+const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  CASH: 'Cash',
+  CREDIT_CARD: 'Credit Card',
+  ZELLE: 'Zelle'
+};
+
+export const AppTruckDashboardView = ({ state, handlers }: Props) => {
+  const {
+    isInitializing,
+    isRefreshing,
+    stats,
+    todoOrders,
+    inProgressOrders,
+    doneOrders,
+    hasOutOfStockItems
+  } = state;
+
+  const {
+    handleRefreshQueue,
+    handleNewOrder,
+    handleOrderCardClick,
+    formatOrderAge
+  } = handlers;
+
+  if (isInitializing) {
+    return (
+      <main>
+        <p>Loading Truck Dashboard...</p>
+      </main>
+    );
+  }
+
+  return (
+    <main>
+      {/* 1. Operational Alert Banner */}
+      {hasOutOfStockItems && stats?.out_of_stock_items && (
+        <section>
+          <span>Out of Stock:</span>
+          <ul>
+            {stats.out_of_stock_items.map((item) => (
+              <li key={item.item_id}>{item.item_name}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* 2. Daily Quick Stats Section */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Total Revenue</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p>£{stats?.total_revenue.toFixed(2) ?? '0.00'}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Orders Count</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p>{stats?.orders_count ?? 0}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Average Ticket</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p>£{stats?.average_ticket.toFixed(2) ?? '0.00'}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Top Topping</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p>{stats?.top_topping ?? 'N/A'}</p>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 3 & 4. Live Order Queue Board & Cards */}
+      <section>
+        <header>
+          <h2>Live Queue</h2>
+          <Button 
+            variant="outline" 
+            onClick={handleRefreshQueue}
+            disabled={isRefreshing}
+          >
+            {isRefreshing ? 'Refreshing...' : 'Refresh'}
+          </Button>
+        </header>
+
+        <Tabs defaultValue="TODO">
+          <TabsList>
+            <TabsTrigger value="TODO">
+              {ORDER_STATUS_LABELS['TODO']} ({todoOrders.length})
+            </TabsTrigger>
+            <TabsTrigger value="IN_PROGRESS">
+              {ORDER_STATUS_LABELS['IN_PROGRESS']} ({inProgressOrders.length})
+            </TabsTrigger>
+            <TabsTrigger value="DONE">
+              {ORDER_STATUS_LABELS['DONE']} ({doneOrders.length})
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="TODO">
+            {todoOrders.length === 0 ? (
+              <p>No orders in To Do queue.</p>
+            ) : (
+              <ul>
+                {todoOrders.map(order => (
+                  <li key={order.order_id}>
+                    <Card onClick={() => handleOrderCardClick(order.order_id)}>
+                      <CardHeader>
+                        <CardTitle>{order.order_number}</CardTitle>
+                        <span>{formatOrderAge(order.created_at)}</span>
+                      </CardHeader>
+                      <CardContent>
+                        {order.customer_name ? (
+                          <p>{order.customer_name}</p>
+                        ) : (
+                          <Badge variant="secondary">WALK-IN</Badge>
+                        )}
+                      </CardContent>
+                      <CardFooter>
+                        <span>{PAYMENT_METHOD_LABELS[order.payment_method]}</span>
+                        <span>£{order.total_price.toFixed(2)}</span>
+                      </CardFooter>
+                    </Card>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </TabsContent>
+
+          <TabsContent value="IN_PROGRESS">
+            {inProgressOrders.length === 0 ? (
+              <p>No orders currently in progress.</p>
+            ) : (
+              <ul>
+                {inProgressOrders.map(order => (
+                  <li key={order.order_id}>
+                    <Card onClick={() => handleOrderCardClick(order.order_id)}>
+                      <CardHeader>
+                        <CardTitle>{order.order_number}</CardTitle>
+                        <span>{formatOrderAge(order.created_at)}</span>
+                      </CardHeader>
+                      <CardContent>
+                        {order.customer_name ? (
+                          <p>{order.customer_name}</p>
+                        ) : (
+                          <Badge variant="secondary">WALK-IN</Badge>
+                        )}
+                      </CardContent>
+                      <CardFooter>
+                        <span>{PAYMENT_METHOD_LABELS[order.payment_method]}</span>
+                        <span>£{order.total_price.toFixed(2)}</span>
+                      </CardFooter>
+                    </Card>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </TabsContent>
+
+          <TabsContent value="DONE">
+            {doneOrders.length === 0 ? (
+              <p>No completed orders today.</p>
+            ) : (
+              <ul>
+                {doneOrders.map(order => (
+                  <li key={order.order_id}>
+                    <Card onClick={() => handleOrderCardClick(order.order_id)}>
+                      <CardHeader>
+                        <CardTitle>{order.order_number}</CardTitle>
+                        <span>{formatOrderAge(order.created_at)}</span>
+                      </CardHeader>
+                      <CardContent>
+                        {order.customer_name ? (
+                          <p>{order.customer_name}</p>
+                        ) : (
+                          <Badge variant="secondary">WALK-IN</Badge>
+                        )}
+                      </CardContent>
+                      <CardFooter>
+                        <span>{PAYMENT_METHOD_LABELS[order.payment_method]}</span>
+                        <span>£{order.total_price.toFixed(2)}</span>
+                      </CardFooter>
+                    </Card>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </TabsContent>
+        </Tabs>
+      </section>
+
+      {/* 5. Massive Floating Action Button (FAB) */}
+      <aside>
+        <Button size="lg" onClick={handleNewOrder}>
+          New Order
+        </Button>
+      </aside>
+    </main>
+  );
+};

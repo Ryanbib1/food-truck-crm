@@ -1,0 +1,157 @@
+'use client'
+
+import React from 'react'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import type { AppCustomerListState, AppCustomerListHandlers } from '@/app/hooks/useAppCustomerList'
+
+interface Props {
+  state: AppCustomerListState
+  handlers: AppCustomerListHandlers
+}
+
+export const AppCustomerListView = ({ state, handlers }: Props) => {
+  return (
+    <main>
+      {/* Header Module */}
+      <header>
+        <h1>Our Regulars</h1>
+        
+        {/* Search Input */}
+        <div>
+          <Input 
+            placeholder="Search by name or phone..." 
+            value={state.searchInput}
+            onChange={handlers.handleSearchChange}
+            onCompositionStart={handlers.handleCompositionStart}
+            onCompositionEnd={handlers.handleCompositionEnd}
+          />
+          {state.searchInput && (
+            <Button variant="ghost" onClick={handlers.handleClearSearch}>
+              Clear
+            </Button>
+          )}
+        </div>
+
+        {/* Quick Filter Carousel */}
+        <div>
+          {state.allQuickFilters.map((filter) => (
+            <Button
+              key={filter}
+              variant={state.quickFilter === filter ? 'default' : 'outline'}
+              onClick={() => handlers.handleQuickFilterSelect(filter)}
+            >
+              {state.quickFilterLabels[filter]}
+            </Button>
+          ))}
+        </div>
+      </header>
+
+      {/* Results Summary */}
+      <section>
+        <p>Showing {state.total} regulars</p>
+      </section>
+
+      {/* Main Feed Content */}
+      <section>
+        {state.loading && (
+          <div>
+            <p>Loading customers...</p>
+          </div>
+        )}
+
+        {!state.loading && state.list.length === 0 && (
+          <div>
+            <p>No regulars found matching those details.</p>
+            <Button onClick={handlers.handleClearAllFilters}>
+              Clear Filters
+            </Button>
+          </div>
+        )}
+
+        {!state.loading && state.list.length > 0 && (
+          <div>
+            {state.list.map((customer) => {
+              const isRewardReady = customer.customer_loyaltyPoints >= state.rewardThreshold
+
+              return (
+                <div 
+                  key={customer.customer_id} 
+                  onClick={() => handlers.handleCustomerClick(customer.customer_id)}
+                  role="button"
+                  tabIndex={0}
+                >
+                  {/* Upper Row: Identity & Loyalty */}
+                  <div>
+                    <div>
+                      <h2>{customer.customer_name}</h2>
+                      <p>{customer.customer_phone}</p>
+                    </div>
+                    <div>
+                      <Badge variant={isRewardReady ? 'default' : 'secondary'}>
+                        {customer.customer_loyaltyPoints} pts
+                      </Badge>
+                    </div>
+                  </div>
+
+                  {/* Middle Row: Contextual Rapport */}
+                  <div>
+                    <p>{customer.customer_visitCount} visits • Last seen {handlers.formatLastVisit(customer.customer_lastVisitAt)}</p>
+                  </div>
+
+                  {/* Bottom Row: Operational Cues */}
+                  <div>
+                    <div>
+                      {customer.customer_dietaryTags?.map(tag => (
+                        <Badge key={tag} variant="outline">
+                          {tag.replace(/_/g, ' ')}
+                        </Badge>
+                      ))}
+                      {customer.customer_dietaryNotesText && (
+                        <span>⚠️</span>
+                      )}
+                    </div>
+                    <div>
+                      {customer.customer_paymentPreference ? (
+                        <span title={state.paymentMethodLabels[customer.customer_paymentPreference]}>
+                          {state.paymentMethodIcons[customer.customer_paymentPreference]}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {/* Interaction Affordance */}
+                  <div>
+                    <span>›</span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Pagination Module */}
+      {!state.loading && state.total > state.pageSize && (
+        <footer>
+          <Button 
+            variant="outline" 
+            onClick={handlers.handlePrevPage} 
+            disabled={state.page === 1}
+          >
+            Previous
+          </Button>
+          <span>Page {state.page} of {Math.ceil(state.total / state.pageSize)}</span>
+          <Button 
+            variant="outline" 
+            onClick={handlers.handleNextPage} 
+            disabled={state.page >= Math.ceil(state.total / state.pageSize)}
+          >
+            Next
+          </Button>
+        </footer>
+      )}
+    </main>
+  )
+}

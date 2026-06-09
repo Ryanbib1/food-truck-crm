@@ -1,0 +1,254 @@
+'use client'
+
+import React from 'react'
+import type { MenuToppingsManagementState, MenuToppingsManagementHandlers } from '@/backend/hooks/useMenuToppingsManagement'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@/components/ui/dialog'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Switch } from '@/components/ui/switch'
+import { Label } from '@/components/ui/label'
+
+interface Props {
+  state: MenuToppingsManagementState
+  handlers: MenuToppingsManagementHandlers
+}
+
+export const MenuToppingsManagementView = ({ state, handlers }: Props) => {
+  return (
+    <main>
+      <header>
+        <h1>Menu & Toppings Management</h1>
+        <Button onClick={handlers.openAddModal}>Add New Item</Button>
+      </header>
+
+      <section>
+        <Tabs value={state.activeTabCategory} onValueChange={handlers.handleTabChange}>
+          <TabsList>
+            <TabsTrigger value="ALL">All Items</TabsTrigger>
+            <TabsTrigger value="BASE">Base</TabsTrigger>
+            <TabsTrigger value="TOPPING">Topping</TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        <Input
+          type="text"
+          placeholder="Search items by name..."
+          value={state.searchInput}
+          onChange={handlers.handleSearchChange}
+          onCompositionStart={handlers.handleCompositionStart}
+          onCompositionEnd={handlers.handleCompositionEnd}
+        />
+      </section>
+
+      <section>
+        {state.isLoading ? (
+          <div>Loading items...</div>
+        ) : state.menuItems.length === 0 ? (
+          <div>No items found.</div>
+        ) : (
+          <>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Item Name</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Price (£)</TableHead>
+                  <TableHead>Stock State</TableHead>
+                  <TableHead>Usage Count</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {state.menuItems.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell>{item.name}</TableCell>
+                    <TableCell>{state.categoryLabels[item.category]}</TableCell>
+                    <TableCell>£{item.price.toFixed(2)}</TableCell>
+                    <TableCell>{state.stockStateLabels[item.stockState]}</TableCell>
+                    <TableCell>{item.usageCount}</TableCell>
+                    <TableCell>
+                      <Button variant="ghost" size="icon" onClick={() => handlers.openEditModal(item)}>
+                        Edit
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={item.usageCount > 0}
+                        onClick={() => handlers.openDeleteModal(item)}
+                      >
+                        Delete
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+
+            <nav>
+              <Button
+                variant="outline"
+                disabled={state.currentPage <= 1 || state.isLoading}
+                onClick={() => handlers.setCurrentPage((p) => Math.max(1, p - 1))}
+              >
+                Previous
+              </Button>
+              <span>
+                Page {state.currentPage} of {state.totalPages}
+              </span>
+              <Button
+                variant="outline"
+                disabled={state.currentPage >= state.totalPages || state.isLoading}
+                onClick={() => handlers.setCurrentPage((p) => Math.min(state.totalPages, p + 1))}
+              >
+                Next
+              </Button>
+            </nav>
+          </>
+        )}
+      </section>
+
+      {/* 新建/编辑通用表单结构 */}
+      <Dialog 
+        open={state.isAddModalOpen || state.isEditModalOpen} 
+        onOpenChange={(open) => {
+          if (!open) {
+            handlers.setIsAddModalOpen(false)
+            handlers.setIsEditModalOpen(false)
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{state.isAddModalOpen ? 'Add New Menu Item' : 'Edit Menu Item'}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={(e) => e.preventDefault()}>
+            <fieldset disabled={state.isSubmitting}>
+              <div>
+                <Label>Name</Label>
+                <Input
+                  type="text"
+                  value={state.formData.name}
+                  onChange={(e) => handlers.handleFormFieldChange('name', e.target.value)}
+                  placeholder="e.g. Jacket Potato"
+                />
+              </div>
+
+              <div>
+                <Label>Category</Label>
+                <RadioGroup
+                  value={state.formData.category}
+                  onValueChange={(val) => handlers.handleFormFieldChange('category', val as any)}
+                >
+                  <div>
+                    <RadioGroupItem value="BASE" id="cat-base" />
+                    <Label htmlFor="cat-base">{state.categoryLabels['BASE']}</Label>
+                  </div>
+                  <div>
+                    <RadioGroupItem value="TOPPING" id="cat-topping" />
+                    <Label htmlFor="cat-topping">{state.categoryLabels['TOPPING']}</Label>
+                  </div>
+                </RadioGroup>
+              </div>
+
+              <div>
+                <Label>Price (£)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={state.formData.price}
+                  onChange={(e) => handlers.handleFormFieldChange('price', parseFloat(e.target.value) || 0)}
+                />
+              </div>
+
+              <div>
+                <Label>Initial Stock State</Label>
+                <div>
+                  <Switch
+                    checked={state.formData.stockState === 'IN_STOCK'}
+                    onCheckedChange={(checked) => handlers.handleFormFieldChange('stockState', checked ? 'IN_STOCK' : 'OUT_OF_STOCK')}
+                  />
+                  <span>{state.stockStateLabels[state.formData.stockState]}</span>
+                </div>
+              </div>
+
+              <div>
+                <Label>Premium Reward Item</Label>
+                <div>
+                  <Switch
+                    checked={state.formData.isPremiumReward}
+                    onCheckedChange={(checked) => handlers.handleFormFieldChange('isPremiumReward', checked)}
+                  />
+                  <span>{state.formData.isPremiumReward ? 'Yes' : 'No'}</span>
+                </div>
+              </div>
+            </fieldset>
+          </form>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={state.isSubmitting}
+              onClick={() => {
+                handlers.setIsAddModalOpen(false)
+                handlers.setIsEditModalOpen(false)
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={state.isSubmitting}
+              onClick={state.isAddModalOpen ? handlers.handleAddSubmit : handlers.handleEditSubmit}
+            >
+              {state.isSubmitting ? 'Saving...' : 'Save Item'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 删除确认弹窗 */}
+      <Dialog open={state.isDeleteModalOpen} onOpenChange={handlers.setIsDeleteModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Item</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete this item? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={state.isSubmitting}
+              onClick={() => handlers.setIsDeleteModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={state.isSubmitting}
+              onClick={handlers.handleDeleteConfirm}
+            >
+              {state.isSubmitting ? 'Deleting...' : 'Confirm Delete'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </main>
+  )
+}

@@ -1,0 +1,233 @@
+'use client'
+import React from 'react'
+import type { AppCustomerDetailState, AppCustomerDetailHandlers } from '@/app/hooks/useAppCustomerDetail'
+import type { PaymentPreference, OrderStatus } from '@/app/types/AppCustomerDetail'
+
+interface Props {
+  state: AppCustomerDetailState
+  handlers: AppCustomerDetailHandlers
+}
+
+// ===== Enumeration Mappings =====
+const PAYMENT_PREFERENCE_LABELS: Record<PaymentPreference, string> = {
+  CASH: 'Cash',
+  CREDIT_CARD: 'Credit Card',
+  ZELLE: 'Zelle',
+};
+
+const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  TODO: 'Pending',
+  IN_PROGRESS: 'Preparing',
+  DONE: 'Completed',
+  CANCELLED: 'Cancelled',
+};
+
+export const AppCustomerDetailView = ({ state, handlers }: Props) => {
+  const {
+    customerId,
+    isProfileLoading,
+    profile,
+    usuals,
+    isHistoryLoading,
+    historyList,
+    historyTotal,
+    historyPage,
+    totalHistoryPages
+  } = state;
+
+  const {
+    handleReorder,
+    handleViewReceipt,
+    handlePrevPage,
+    handleNextPage,
+    formatDate
+  } = handlers;
+
+  if (!customerId) return null;
+
+  if (isProfileLoading) {
+    return (
+      <main>
+        <div>Loading customer profile...</div>
+      </main>
+    );
+  }
+
+  if (!profile && !isProfileLoading) {
+    return (
+      <main>
+        <div>Customer not found or access denied.</div>
+      </main>
+    );
+  }
+
+  return (
+    <main>
+      {/* 1. Customer Identity Card */}
+      <section>
+        <header>
+          <h2>{profile?.name}</h2>
+          <div>
+            <span>{profile?.phone}</span>
+            {profile?.email && <span> | {profile.email}</span>}
+          </div>
+        </header>
+
+        <div>
+          <article>
+            <p>Total Visits</p>
+            <strong>{profile?.visitCount}</strong>
+          </article>
+          <article>
+            <p>Last seen</p>
+            <strong>{formatDate(profile?.lastVisitAt ?? null)}</strong>
+          </article>
+          <article>
+            <p>Payment Pref.</p>
+            <strong>
+              {profile?.paymentPreference
+                ? PAYMENT_PREFERENCE_LABELS[profile.paymentPreference]
+                : 'None'}
+            </strong>
+          </article>
+        </div>
+      </section>
+
+      {/* 2. Dietary & Prep Alerts */}
+      {((profile?.dietaryTags && profile.dietaryTags.length > 0) || profile?.dietaryNotesText) && (
+        <section>
+          <header>
+            <h3>Dietary Notes</h3>
+          </header>
+          <div>
+            {profile?.dietaryTags && profile.dietaryTags.length > 0 && (
+              <ul>
+                {profile.dietaryTags.map((tag) => (
+                  <li key={tag}>{tag.replace(/_/g, ' ')}</li>
+                ))}
+              </ul>
+            )}
+            {profile?.dietaryNotesText && (
+              <p>{profile.dietaryNotesText}</p>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* 3. Loyalty Progress */}
+      {profile?.loyaltyInfo && (
+        <section>
+          <header>
+            <h3>Loyalty Programme</h3>
+            <strong>{profile.loyaltyPoints} Points</strong>
+          </header>
+          
+          <div>
+            {profile.loyaltyInfo.isRedeemable ? (
+              <div>
+                <strong>Reward Ready to Claim!</strong>
+                <p>{profile.loyaltyInfo.rewardDescription}</p>
+              </div>
+            ) : (
+              <p>{profile.loyaltyInfo.pointsToNextReward} orders away from a Free Premium Topping!</p>
+            )}
+          </div>
+
+          <div>
+            {Array.from({ length: Math.min(profile.loyaltyInfo.rewardPointsCost, 12) }).map((_, index) => (
+              <span key={index} aria-label={index < (profile?.loyaltyPoints ?? 0) ? 'Earned point' : 'Empty slot'}>
+                {index < (profile?.loyaltyPoints ?? 0) ? '★' : '☆'}
+              </span>
+            ))}
+            {profile.loyaltyInfo.rewardPointsCost > 12 && (
+              <span>...</span>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* 4. "The Usual" */}
+      {usuals.length > 0 && (
+        <section>
+          <header>
+            <h3>The Usual</h3>
+          </header>
+          <div>
+            {usuals.map((usual) => (
+              <article key={usual.orderId}>
+                <header>
+                  <h4>{usual.buildTitle}</h4>
+                </header>
+                <p>{usual.ingredientsDesc}</p>
+                <button onClick={() => handleReorder(usual.orderId)}>
+                  1-Tap Reorder
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 5. Order History Timeline */}
+      <section>
+        <header>
+          <h3>Recent Orders</h3>
+        </header>
+        
+        {isHistoryLoading ? (
+          <div>Loading order history...</div>
+        ) : historyList.length === 0 ? (
+          <div>No past orders found.</div>
+        ) : (
+          <div>
+            <ul>
+              {historyList.map((order) => (
+                <li key={order.id}>
+                  <div>
+                    <time dateTime={order.createdAt}>{formatDate(order.createdAt)}</time>
+                    <span>{order.orderNumber}</span>
+                    <span>£{order.totalPrice.toFixed(2)}</span>
+                    <span>{ORDER_STATUS_LABELS[order.status]}</span>
+                  </div>
+                  <div>
+                    <strong>{order.buildTitle}</strong>
+                    {order.loyaltyPointsEarned > 0 && (
+                      <small>Earned {order.loyaltyPointsEarned} pts</small>
+                    )}
+                    {order.loyaltyPointsRedeemed > 0 && (
+                      <small>Used {order.loyaltyPointsRedeemed} pts</small>
+                    )}
+                  </div>
+                  <div>
+                    <button onClick={() => handleReorder(order.id)}>Clone</button>
+                    <button onClick={() => handleViewReceipt(order.id)}>Receipt</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {historyTotal > 10 && ( // 10 is the historyPageSize
+              <nav aria-label="Order history pagination">
+                <button 
+                  onClick={handlePrevPage} 
+                  disabled={historyPage <= 1}
+                >
+                  Previous
+                </button>
+                <span>
+                  Page {historyPage} of {totalHistoryPages}
+                </span>
+                <button 
+                  onClick={handleNextPage} 
+                  disabled={historyPage >= totalHistoryPages}
+                >
+                  Next
+                </button>
+              </nav>
+            )}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}

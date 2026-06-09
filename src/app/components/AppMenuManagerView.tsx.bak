@@ -1,0 +1,81 @@
+'use client'
+
+import React from 'react';
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Utensils, PenLine, ToggleLeft, Tag, Loader2 } from 'lucide-react';
+import type { AppMenuManagerState, AppMenuManagerHandlers } from '@/app/hooks/useAppMenuManager';
+
+interface Props {
+  state: AppMenuManagerState;
+  handlers: AppMenuManagerHandlers;
+}
+
+export const AppMenuManagerView = ({ state, handlers }: Props) => {
+  // ===== Render Loading =====
+  if (state.isLoading) {
+    return (
+      <main>
+        <Loader2 />
+        <p>Loading...</p>
+      </main>
+    );
+  }
+
+  return (
+    <article>
+      {/* 1. Page Header Section */}
+      <header>
+        <h1>Menu Manager</h1>
+        <p>Tweak your toppings and perfect your potatoes.</p>
+      </header>
+
+      {/* 2. Main Module Shell (Placeholder Card) */}
+      <section>
+        <Card>
+          <CardHeader>
+            <div>
+              <Utensils />
+            </div>
+            <CardTitle>The Prep Station is Warming Up</CardTitle>
+            <p>
+              We are currently building your ultimate menu control toolkit. 
+              Soon, you will be able to manage your daily offerings right from the truck.
+            </p>
+          </CardHeader>
+          <CardContent>
+            <ul>
+              <li>
+                <div>
+                  <PenLine />
+                </div>
+                <span>Customise Spuds & Fillings</span>
+              </li>
+              <li>
+                <div>
+                  <ToggleLeft />
+                </div>
+                <span>One-Tap 'Out of Stock' Controls</span>
+              </li>
+              <li>
+                <div>
+                  <Tag />
+                </div>
+                <span>Live Pricing Adjustments</span>
+              </li>
+            </ul>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 3. Action/Footer Area */}
+      <footer>
+        <Button onClick={handlers.handleReturnToDashboard} variant="default" size="lg">
+          Return to Dashboard
+        </Button>
+      </footer>
+    </article>
+  );
+};
+
+export default AppMenuManagerView;

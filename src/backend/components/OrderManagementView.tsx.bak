@@ -1,0 +1,211 @@
+'use client'
+
+import React from 'react';
+import type { OrderManagementState, OrderManagementHandlers } from '@/backend/hooks/useOrderManagement';
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+interface Props {
+  state: OrderManagementState;
+  handlers: OrderManagementHandlers;
+}
+
+export const OrderManagementView = ({ state, handlers }: Props) => {
+  return (
+    <main>
+      <header>
+        <h2>Order Management</h2>
+        <nav>
+           <Button onClick={handlers.navigateToGeneralDashboard}>General Dashboard</Button>
+           <Button onClick={handlers.navigateToDashboardToday}>Today's Dashboard</Button>
+        </nav>
+        
+        <section>
+          <h3>Filters</h3>
+          <Tabs onValueChange={handlers.handleStatusTabChange} value={state.routeParams.status || 'ALL'}>
+             <TabsList>
+               <TabsTrigger value="ALL">All Status</TabsTrigger>
+               <TabsTrigger value="TODO">{state.STATUS_LABELS.TODO}</TabsTrigger>
+               <TabsTrigger value="IN_PROGRESS">{state.STATUS_LABELS.IN_PROGRESS}</TabsTrigger>
+               <TabsTrigger value="DONE">{state.STATUS_LABELS.DONE}</TabsTrigger>
+               <TabsTrigger value="CANCELLED">{state.STATUS_LABELS.CANCELLED}</TabsTrigger>
+             </TabsList>
+          </Tabs>
+
+          <div>
+            <label>Date Range Filter</label>
+            <Input
+              type="date"
+              value={state.startDateInput}
+              onChange={(e) => handlers.setStartDateInput(e.target.value)}
+            />
+            <Input
+              type="date"
+              value={state.endDateInput}
+              onChange={(e) => handlers.setEndDateInput(e.target.value)}
+            />
+            <Button onClick={handlers.handleDateRangeApply}>Apply Dates</Button>
+          </div>
+
+          <div>
+            <label>Customer Search Filter</label>
+            <Input
+              placeholder="Search by name or phone..."
+              value={state.customerKeyword}
+              onChange={(e) => handlers.handleCustomerKeywordChange(e.target.value)}
+              onCompositionStart={handlers.handleCompositionStart}
+              onCompositionEnd={(e) => handlers.handleCompositionEnd(e.currentTarget.value)}
+            />
+            {state.customerOptions.length > 0 && (
+              <Select onValueChange={handlers.handleCustomerSelect}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a customer to filter" />
+                </SelectTrigger>
+                <SelectContent>
+                  {state.customerOptions.map(opt => (
+                    <SelectItem key={opt.id} value={opt.id}>
+                      {opt.name} - {opt.phone}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+
+          <Button onClick={handlers.handleClearFilters} variant="secondary">Clear All Filters</Button>
+        </section>
+      </header>
+
+      <section>
+        <div>
+          <h3>Order List ({state.total} Total)</h3>
+          {state.isLoading ? (
+            <p>Loading orders...</p>
+          ) : state.orders.length === 0 ? (
+            <p>No orders found matching the criteria.</p>
+          ) : (
+            <ul>
+              {state.orders.map(order => (
+                <li key={order.id}>
+                  <Button 
+                    variant={state.selectedOrderId === order.id ? "default" : "outline"} 
+                    onClick={() => handlers.setSelectedOrderId(order.id)}
+                  >
+                    <div>
+                      <strong>{order.orderNumber}</strong> - {new Date(order.createdAt).toLocaleString()}
+                    </div>
+                    <div>
+                      {order.customerName ? order.customerName : 'Walk-in'} | £{order.totalPrice.toFixed(2)} | {state.PAYMENT_METHOD_LABELS[order.paymentMethod]}
+                    </div>
+                    <div>
+                      Status: {state.STATUS_LABELS[order.status]}
+                    </div>
+                    {order.customerSnapshot?.dietaryTags && order.customerSnapshot.dietaryTags.length > 0 && (
+                      <div>Tags: {order.customerSnapshot.dietaryTags.join(', ')}</div>
+                    )}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div>
+            <Button 
+              disabled={state.page <= 1} 
+              onClick={() => handlers.setPage(p => p - 1)}
+            >
+              Previous
+            </Button>
+            <span>Page {state.page}</span>
+            <Button 
+              disabled={state.orders.length < 20} 
+              onClick={() => handlers.setPage(p => p + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+
+        <aside>
+          {state.selectedOrder ? (
+            <div>
+              <h3>Order Detail (Ticket)</h3>
+              <div>
+                <strong>{state.selectedOrder.orderNumber}</strong>
+                <p>Created: {new Date(state.selectedOrder.createdAt).toLocaleString()}</p>
+                <p>Status: {state.STATUS_LABELS[state.selectedOrder.status]}</p>
+              </div>
+
+              {state.selectedOrder.customerSnapshot && (
+                <div>
+                  <h4>Customer Snapshot</h4>
+                  <p>Name: {state.selectedOrder.customerSnapshot?.name}</p>
+                  <p>Phone: {state.selectedOrder.customerSnapshot?.phone}</p>
+                  {state.selectedOrder.customerSnapshot?.dietaryNotesText && (
+                    <p>Notes: {state.selectedOrder.customerSnapshot?.dietaryNotesText}</p>
+                  )}
+                  {state.selectedOrder.customerSnapshot?.dietaryTags && state.selectedOrder.customerSnapshot.dietaryTags.length > 0 && (
+                    <p>Tags: {state.selectedOrder.customerSnapshot.dietaryTags.join(', ')}</p>
+                  )}
+                  <p>Loyalty Earned: {state.selectedOrder.loyaltyPointsEarned}</p>
+                  {state.selectedOrder.rewardApplied && (
+                    <p>Points Redeemed: {state.selectedOrder.loyaltyPointsRedeemed}</p>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <h4>Build Snapshot</h4>
+                <p><strong>{state.selectedOrder.buildTitle}</strong></p>
+                <ul>
+                  {state.selectedOrder.items.map(item => (
+                    <li key={item.id}>
+                      <span>{item.quantity}x {item.itemName} ({state.CATEGORY_LABELS[item.category]})</span>
+                      <span>
+                        {item.isRewardFree ? 'FREE (Reward)' : `£${item.lineTotalPrice.toFixed(2)}`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
+                <h4>Pricing Breakdown</h4>
+                <p>Subtotal: £{state.selectedOrder.subtotalPrice.toFixed(2)}</p>
+                {state.selectedOrder.rewardDiscountPrice > 0 && (
+                  <p>Reward Discount: -£{state.selectedOrder.rewardDiscountPrice.toFixed(2)}</p>
+                )}
+                <p><strong>Total: £{state.selectedOrder.totalPrice.toFixed(2)}</strong></p>
+                <p>Payment via {state.PAYMENT_METHOD_LABELS[state.selectedOrder.paymentMethod]}</p>
+              </div>
+
+              <div>
+                {state.selectedOrder.status === 'TODO' && (
+                  <>
+                    <Button onClick={() => handlers.handleAdvanceAction(state.selectedOrder!.id)}>Start Order</Button>
+                    <Button variant="destructive" onClick={() => handlers.handleCancelAction(state.selectedOrder!.id)}>Cancel</Button>
+                  </>
+                )}
+                {state.selectedOrder.status === 'IN_PROGRESS' && (
+                  <>
+                    <Button onClick={() => handlers.handleAdvanceAction(state.selectedOrder!.id)}>Complete</Button>
+                    <Button variant="destructive" onClick={() => handlers.handleCancelAction(state.selectedOrder!.id)}>Cancel</Button>
+                  </>
+                )}
+                {(state.selectedOrder.status === 'DONE' || state.selectedOrder.status === 'CANCELLED') && (
+                  <p>No further actions available for {state.STATUS_LABELS[state.selectedOrder.status]} orders.</p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div>
+              <p>Select an order from the list to view details and available actions.</p>
+            </div>
+          )}
+        </aside>
+      </section>
+    </main>
+  );
+};

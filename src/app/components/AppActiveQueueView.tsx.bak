@@ -1,0 +1,72 @@
+'use client'
+
+import React from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Timer } from 'lucide-react';
+import type { AppActiveQueueState, AppActiveQueueHandlers } from '@/app/hooks/useAppActiveQueue';
+
+interface Props {
+  state: AppActiveQueueState;
+  handlers: AppActiveQueueHandlers;
+}
+
+export const AppActiveQueueView = ({ state, handlers }: Props) => {
+  const { isLoading, contextData } = state;
+  const { handleReturnToDashboard } = handlers;
+
+  // 加载状态渲染
+  if (isLoading) {
+    return (
+      <main>
+        <p>Loading active queue...</p>
+      </main>
+    );
+  }
+
+  // 无数据状态渲染
+  if (!contextData) {
+    return (
+      <main>
+        <p>Information not available.</p>
+        <Button onClick={handleReturnToDashboard} variant="default" size="lg">
+          Back to Dashboard
+        </Button>
+      </main>
+    );
+  }
+
+  return (
+    <main>
+      {/* 1. Operational Header */}
+      <header>
+        <h1>Active Queue</h1>
+        <span>{contextData.queue_status}</span>
+        <p>
+          Shift: {contextData.shift_name} • {contextData.active_staff_count} Staff Active
+        </p>
+      </header>
+
+      {/* 2. The Queue Module Shell */}
+      <section>
+        <Card>
+          <CardContent>
+            <Timer />
+            <h2>Live Orders Coming Soon</h2>
+            <p>
+              This area is being prepared for the live order queue. Soon, you will be able to manage incoming tickets, track preparation times, and mark orders as ready for collection directly from this screen.
+            </p>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 3. Contextual Navigation */}
+      <footer>
+        {/* Full-width primary CTA Button, <= 20 chars, 2-4 words */}
+        <Button onClick={handleReturnToDashboard} variant="default" size="lg">
+          Back to Dashboard
+        </Button>
+      </footer>
+    </main>
+  );
+};

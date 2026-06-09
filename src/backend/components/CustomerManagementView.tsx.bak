@@ -1,0 +1,358 @@
+'use client'
+import React from 'react'
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import type { CustomerManagementState, CustomerManagementHandlers } from '@/backend/hooks/useCustomerManagement';
+
+const PAYMENT_METHOD_LABELS = {
+  CASH: 'Cash',
+  CREDIT_CARD: 'Credit Card',
+  ZELLE: 'Zelle'
+};
+
+const DIETARY_TAG_OPTIONS = [
+  'DAIRY_FREE',
+  'CLEAN_INGREDIENTS_ONLY',
+  'EXTRA_BUTTER',
+  'VEGAN',
+  'GLUTEN_FREE',
+  'NUT_FREE'
+];
+
+interface Props {
+  state: CustomerManagementState;
+  handlers: CustomerManagementHandlers;
+}
+
+export const CustomerManagementView = ({ state, handlers }: Props) => {
+  const { 
+    filterState, 
+    loading, 
+    data, 
+    pagination, 
+    total, 
+    totalPages, 
+    modalState, 
+    formData, 
+    submitting 
+  } = state;
+
+  const {
+    handleFilterChange,
+    applyFilters,
+    clearFilters,
+    openAddModal,
+    openEditModal,
+    openDeleteModal,
+    closeModal,
+    handleFormChange,
+    handleSaveCustomer,
+    handleDeleteConfirm,
+    setPage,
+    navigateToDashboard
+  } = handlers;
+
+  return (
+    <div>
+      {/* Header Section */}
+      <header>
+        <div>
+          <h2>Customer Management</h2>
+          <Button variant="outline" onClick={navigateToDashboard}>
+            Back to Admin Dashboard
+          </Button>
+        </div>
+        <Button size="lg" onClick={openAddModal}>Add New Customer</Button>
+      </header>
+
+      {/* Filter & Search Toolbar */}
+      <section>
+        <Input 
+          placeholder="Search Name or Phone" 
+          value={filterState.search_keyword}
+          onChange={(e) => handleFilterChange('search_keyword', e.target.value)}
+        />
+        
+        <Select 
+          value={filterState.payment_preference} 
+          onValueChange={(v) => handleFilterChange('payment_preference', v as any)}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Payment Preference" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All Methods</SelectItem>
+            {Object.entries(PAYMENT_METHOD_LABELS).map(([key, label]) => (
+              <SelectItem key={key} value={key}>{label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <div>
+          <Input 
+            type="number" 
+            placeholder="Min Points" 
+            value={filterState.loyalty_points_min}
+            onChange={(e) => handleFilterChange('loyalty_points_min', e.target.value === '' ? '' : Number(e.target.value))}
+          />
+          <span>-</span>
+          <Input 
+            type="number" 
+            placeholder="Max Points" 
+            value={filterState.loyalty_points_max}
+            onChange={(e) => handleFilterChange('loyalty_points_max', e.target.value === '' ? '' : Number(e.target.value))}
+          />
+        </div>
+
+        <div>
+          <Input 
+            type="number" 
+            placeholder="Min Visits" 
+            value={filterState.visit_count_min}
+            onChange={(e) => handleFilterChange('visit_count_min', e.target.value === '' ? '' : Number(e.target.value))}
+          />
+          <span>-</span>
+          <Input 
+            type="number" 
+            placeholder="Max Visits" 
+            value={filterState.visit_count_max}
+            onChange={(e) => handleFilterChange('visit_count_max', e.target.value === '' ? '' : Number(e.target.value))}
+          />
+        </div>
+
+        <Button onClick={applyFilters}>Apply Filters</Button>
+        <Button variant="outline" onClick={clearFilters}>Clear Filters</Button>
+      </section>
+
+      {/* Customer Data Grid Container */}
+      <section>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Customer</TableHead>
+              <TableHead>Contact</TableHead>
+              <TableHead>Dietary Profile</TableHead>
+              <TableHead>Payment Preference</TableHead>
+              <TableHead>Engagement</TableHead>
+              <TableHead>Loyalty Points</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={7}>Loading customers...</TableCell>
+              </TableRow>
+            ) : data.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7}>No customers found.</TableCell>
+              </TableRow>
+            ) : (
+              data.map((customer) => (
+                <TableRow key={customer.customer_id}>
+                  <TableCell>
+                    <strong>{customer.customer_name}</strong>
+                  </TableCell>
+                  <TableCell>
+                    <div>{customer.customer_phone}</div>
+                    {customer.customer_email && <div>{customer.customer_email}</div>}
+                  </TableCell>
+                  <TableCell>
+                    <div>{customer.dietary_notes_text}</div>
+                    <div>
+                      {customer.dietary_tags?.map(tag => (
+                        <span key={tag}>[{tag}] </span>
+                      ))}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    {customer.payment_preference ? (PAYMENT_METHOD_LABELS as any)[customer.payment_preference] : 'None'}
+                  </TableCell>
+                  <TableCell>
+                    <div>Visits: {customer.visit_count}</div>
+                    <div>Last: {customer.last_visit_at ? customer.last_visit_at.split('T')[0] : 'Never'}</div>
+                  </TableCell>
+                  <TableCell>{customer.loyalty_points}</TableCell>
+                  <TableCell>
+                    <Button variant="secondary" size="sm" onClick={() => openEditModal(customer)}>Edit</Button>
+                    <Button variant="destructive" size="sm" onClick={() => openDeleteModal(customer)}>Delete</Button>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+
+        {/* Pagination Control Bar */}
+        <div>
+          <Button 
+            disabled={pagination.page <= 1 || loading} 
+            onClick={() => setPage(pagination.page - 1)}
+          >
+            Previous
+          </Button>
+          <span>Page {pagination.page} of {totalPages} (Total: {total})</span>
+          <Button 
+            disabled={pagination.page >= totalPages || loading} 
+            onClick={() => setPage(pagination.page + 1)}
+          >
+            Next
+          </Button>
+        </div>
+      </section>
+
+      {/* Modals */}
+      <Dialog 
+        open={modalState.type === 'add' || modalState.type === 'edit'} 
+        onOpenChange={(open) => { if (!open) closeModal() }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{modalState.type === 'add' ? 'New Customer' : 'Edit Profile'}</DialogTitle>
+          </DialogHeader>
+          
+          <div>
+            {/* Basic Information Field Group */}
+            <div>
+              <Label>Name *</Label>
+              <Input 
+                value={formData.customer_name} 
+                onChange={(e) => handleFormChange('customer_name', e.target.value)} 
+                placeholder="Full Name"
+              />
+            </div>
+            <div>
+              <Label>Phone *</Label>
+              <Input 
+                value={formData.customer_phone} 
+                onChange={(e) => handleFormChange('customer_phone', e.target.value)} 
+                placeholder="Phone Number"
+              />
+            </div>
+            <div>
+              <Label>Email</Label>
+              <Input 
+                type="email"
+                value={formData.customer_email} 
+                onChange={(e) => handleFormChange('customer_email', e.target.value)} 
+                placeholder="Email Address"
+              />
+            </div>
+
+            {/* Dietary Requirements Field Group */}
+            <div>
+              <Label>Dietary Notes</Label>
+              <Textarea 
+                value={formData.dietary_notes_text} 
+                onChange={(e) => handleFormChange('dietary_notes_text', e.target.value)} 
+                placeholder="Any specific dietary requirements or allergies..."
+              />
+            </div>
+            <div>
+              <Label>Dietary Tags</Label>
+              <div>
+                {DIETARY_TAG_OPTIONS.map(tag => (
+                  <div key={tag}>
+                    <Checkbox 
+                      checked={formData.dietary_tags.includes(tag)}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          handleFormChange('dietary_tags', [...formData.dietary_tags, tag]);
+                        } else {
+                          handleFormChange('dietary_tags', formData.dietary_tags.filter(t => t !== tag));
+                        }
+                      }}
+                    />
+                    <Label>{tag.replace(/_/g, ' ')}</Label>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Preferences Field Group */}
+            <div>
+              <Label>Payment Preference</Label>
+              <Select 
+                value={formData.payment_preference} 
+                onValueChange={(v) => handleFormChange('payment_preference', v as any)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select Payment Preference" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">No Preference</SelectItem>
+                  {Object.entries(PAYMENT_METHOD_LABELS).map(([key, label]) => (
+                    <SelectItem key={key} value={key}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Loyalty Ledger Field Group (Edit only) */}
+            {modalState.type === 'edit' && (
+              <div>
+                <Label>Current Loyalty Points: {modalState.customer.loyalty_points}</Label>
+                <div>
+                  <Label>Point Adjustment (+/-)</Label>
+                  <Input 
+                    type="number" 
+                    value={formData.point_adjustment} 
+                    onChange={(e) => handleFormChange('point_adjustment', e.target.value === '' ? '' : Number(e.target.value))} 
+                    placeholder="e.g. 5 or -2"
+                  />
+                </div>
+                {formData.point_adjustment !== '' && formData.point_adjustment !== 0 && (
+                  <div>
+                    <Label>Reason for Adjustment</Label>
+                    <Input 
+                      value={formData.adjustment_reason} 
+                      onChange={(e) => handleFormChange('adjustment_reason', e.target.value)} 
+                      placeholder="Required when adjusting points"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={closeModal} disabled={submitting}>Cancel</Button>
+            <Button onClick={handleSaveCustomer} disabled={submitting}>
+              {submitting ? 'Saving...' : 'Save Customer'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog 
+        open={modalState.type === 'delete'} 
+        onOpenChange={(open) => { if (!open) closeModal() }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Customer</DialogTitle>
+          </DialogHeader>
+          <div>
+            <p>Are you sure you want to delete this customer record?</p>
+            <p>
+              <strong>Warning:</strong> Customers with existing order history cannot be deleted to maintain data integrity. The system will block deletion if orders exist.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={closeModal} disabled={submitting}>Cancel</Button>
+            <Button variant="destructive" onClick={handleDeleteConfirm} disabled={submitting}>
+              {submitting ? 'Deleting...' : 'Confirm Deletion'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

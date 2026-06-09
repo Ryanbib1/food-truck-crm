@@ -1,0 +1,114 @@
+'use client'
+
+import React from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import type { AppStaffRegisterState, AppStaffRegisterHandlers } from '@/app/hooks/useAppStaffRegister';
+
+interface Props {
+  state: AppStaffRegisterState;
+  handlers: AppStaffRegisterHandlers;
+}
+
+export const AppStaffRegisterView = ({ state, handlers }: Props) => {
+  return (
+    <main>
+      <section>
+        <header>
+          <div>
+            {/* Visual badge placeholder */}
+            <span role="img" aria-label="Brand Badge">🥔</span>
+          </div>
+          <h1>Join the Crew</h1>
+          <p>Set up your staff account to start serving.</p>
+        </header>
+
+        <form onSubmit={handlers.handleSubmit}>
+          <fieldset disabled={state.isSubmitting}>
+            <div>
+              <Label htmlFor="displayName">What should we call you?</Label>
+              <Input
+                id="displayName"
+                type="text"
+                placeholder="e.g., Jamie Oliver"
+                value={state.formFields.displayName}
+                onChange={(e) => handlers.handleFormFieldChange('displayName', e.target.value)}
+                required
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="account">Staff Username</Label>
+              <Input
+                id="account"
+                type="text"
+                placeholder="e.g., jamie.o"
+                value={state.formFields.account}
+                onChange={(e) => handlers.handleFormFieldChange('account', e.target.value)}
+                required
+              />
+              <p>Must be unique for your account login.</p>
+            </div>
+
+            <div>
+              <Label htmlFor="email">Email Address</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="e.g., jamie@jacketpotato.co.uk"
+                value={state.formFields.email}
+                onChange={(e) => handlers.handleFormFieldChange('email', e.target.value)}
+                required
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="password">Password</Label>
+              <div>
+                <Input
+                  id="password"
+                  type={state.isPasswordVisible ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={state.formFields.password}
+                  onChange={(e) => handlers.handleFormFieldChange('password', e.target.value)}
+                  required
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={handlers.togglePasswordVisibility}
+                  aria-label={state.isPasswordVisible ? 'Hide password' : 'Show password'}
+                >
+                  {state.isPasswordVisible ? 'Hide' : 'Show'}
+                </Button>
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="roleIndicator">Role</Label>
+              <Input
+                id="roleIndicator"
+                type="text"
+                value="Role: STAFF 🥔"
+                readOnly
+                disabled
+              />
+            </div>
+
+            <Button type="submit" disabled={state.isSubmitting}>
+              Create Staff Account
+            </Button>
+          </fieldset>
+        </form>
+
+        <footer>
+          <p>Already on the rota?</p>
+          <Button variant="link" onClick={handlers.navigateToLogin} disabled={state.isSubmitting}>
+            Log in here
+          </Button>
+        </footer>
+      </section>
+    </main>
+  );
+};

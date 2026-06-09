@@ -1,0 +1,200 @@
+'use client'
+
+import React from 'react'
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { AdminDashboardState, AdminDashboardHandlers } from '@/backend/hooks/useAdminDashboard'
+
+interface Props {
+  state: AdminDashboardState
+  handlers: AdminDashboardHandlers
+}
+
+// ===== Formatters =====
+const formatCurrency = (val: number) => `£${val.toFixed(2)}`;
+const formatTrend = (val: number) => `${val > 0 ? '+' : ''}${val.toFixed(1)}%`;
+
+export const AdminDashboardView = ({ state, handlers }: Props) => {
+  const { isLoading, data, currentRange, rangeLabels, categoryLabels } = state;
+  const { handleRangeChange, handleRestockClick, fetchData } = handlers;
+
+  return (
+    <div>
+      <header>
+        <Tabs value={currentRange} onValueChange={handleRangeChange}>
+          <TabsList>
+            <TabsTrigger value="TODAY">{rangeLabels.TODAY}</TabsTrigger>
+            <TabsTrigger value="WEEK">{rangeLabels.WEEK}</TabsTrigger>
+            <TabsTrigger value="MONTH">{rangeLabels.MONTH}</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </header>
+
+      <main>
+        {isLoading ? (
+          <div>
+            <Skeleton />
+            <Skeleton />
+            <Skeleton />
+            <Skeleton />
+            <Skeleton />
+          </div>
+        ) : !data ? (
+          <div>
+            <p>No data available for the selected reporting range.</p>
+            <Button onClick={fetchData} variant="outline">Retry</Button>
+          </div>
+        ) : (
+          <div>
+            {/* Row 1: Revenue Summary */}
+            <section>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Today's Revenue</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div>{formatCurrency(data.revenue.today)}</div>
+                  <p>
+                    <span>{data.revenue.todayTrend >= 0 ? '↑' : '↓'}</span>
+                    <span>{formatTrend(data.revenue.todayTrend)}</span>
+                    <span> vs previous day</span>
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>This Week</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div>{formatCurrency(data.revenue.week)}</div>
+                  <p>
+                    <span>{data.revenue.weekTrend >= 0 ? '↑' : '↓'}</span>
+                    <span>{formatTrend(data.revenue.weekTrend)}</span>
+                    <span> vs previous week</span>
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>This Month</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div>{formatCurrency(data.revenue.month)}</div>
+                  <p>
+                    <span>{data.revenue.monthTrend >= 0 ? '↑' : '↓'}</span>
+                    <span>{formatTrend(data.revenue.monthTrend)}</span>
+                    <span> vs previous month</span>
+                  </p>
+                </CardContent>
+              </Card>
+            </section>
+
+            {/* Row 2: Order Analytics */}
+            <section>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Order Volume (Last 7 Days)</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {data.orderVolume.length === 0 ? (
+                    <p>No order volume data available.</p>
+                  ) : (
+                    <ul>
+                      {data.orderVolume.map((point) => (
+                        <li key={point.label}>
+                          <span>{point.label}</span>
+                          <span>{point.value}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Operational Status</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ul>
+                    <li>
+                      <span>TODO</span>
+                      <span>{data.statusDistribution.todo}</span>
+                    </li>
+                    <li>
+                      <span>IN PROGRESS</span>
+                      <span>{data.statusDistribution.inProgress}</span>
+                    </li>
+                    <li>
+                      <span>DONE</span>
+                      <span>{data.statusDistribution.done}</span>
+                    </li>
+                    <li>
+                      <span>CANCELLED</span>
+                      <span>{data.statusDistribution.cancelled}</span>
+                    </li>
+                  </ul>
+                </CardContent>
+              </Card>
+            </section>
+
+            {/* Row 3: Operational Insights */}
+            <section>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Bestselling Toppings</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {data.topToppings.length === 0 ? (
+                    <p>No toppings data available for this period.</p>
+                  ) : (
+                    <ol>
+                      {data.topToppings.map((topping) => (
+                        <li key={topping.id}>
+                          <span>#{topping.rank}</span>
+                          <span>{topping.name}</span>
+                          <span>{topping.quantitySold} sold</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Action Required: Out of Stock</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {data.lowStockAlerts.length === 0 ? (
+                    <div>
+                      <span>✓</span>
+                      <p>All items are fully stocked.</p>
+                    </div>
+                  ) : (
+                    <ul>
+                      {data.lowStockAlerts.map((item) => (
+                        <li key={item.id}>
+                          <span>⚠️</span>
+                          <span>{item.name}</span>
+                          <span>[{categoryLabels[item.category]}]</span>
+                          <Button onClick={handleRestockClick} size="sm">
+                            Restock
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+            </section>
+          </div>
+        )}
+      </main>
+    </div>
+  )
+}

@@ -1,0 +1,104 @@
+'use client'
+
+import React from 'react';
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import type { AppInventoryPrepState, AppInventoryPrepHandlers } from '@/app/hooks/useAppInventoryPrep';
+
+interface Props {
+  state: AppInventoryPrepState;
+  handlers: AppInventoryPrepHandlers;
+}
+
+export const AppInventoryPrepView = ({ state, handlers }: Props) => {
+  const { loading, error, data } = state;
+  const { handleReturnToDashboard, handleRetry } = handlers;
+
+  // ===== Render Logic =====
+  if (loading) {
+    return (
+      <div>
+        <p>Loading prep station...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div>
+        <p>{error}</p>
+        <Button onClick={handleRetry}>Retry</Button>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  return (
+    <div>
+      <header>
+        <div>
+          <h1>Morning Prep</h1>
+          <p>Getting the truck ready for service.</p>
+        </div>
+        <div>
+          <span>🥔</span>
+        </div>
+      </header>
+
+      <main>
+        <Card>
+          <CardHeader>
+            <div>
+              <span>♨️</span>
+            </div>
+            <CardTitle>Prep Station is Heating Up</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p>We're currently building your digital prep station. Soon, you will be able to track your daily bake times, batch quantities, and topping levels all in one place.</p>
+          </CardContent>
+        </Card>
+
+        <section>
+          <ul>
+            <li>
+              <div>
+                <span>⏱️</span>
+              </div>
+              <div>
+                <strong>Bake Schedule</strong>
+                <p>Track oven batches</p>
+              </div>
+            </li>
+            <li>
+              <div>
+                <span>🥄</span>
+              </div>
+              <div>
+                <strong>Hot & Cold Toppings</strong>
+                <p>Manage beans, cheese, and slaw</p>
+              </div>
+            </li>
+            <li>
+              <div>
+                <span>📋</span>
+              </div>
+              <div>
+                <strong>Daily Restock List</strong>
+                <p>Automated prep checklists</p>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </main>
+
+      <footer>
+        <Button onClick={handleReturnToDashboard} size="lg">
+          Back to Dashboard
+        </Button>
+      </footer>
+    </div>
+  );
+};

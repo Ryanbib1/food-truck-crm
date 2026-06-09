@@ -1,0 +1,304 @@
+'use client'
+
+import React from 'react';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import type { PaymentMethodType } from '@/app/types/AppNewOrder';
+import type { AppNewOrderState, AppNewOrderHandlers } from '@/app/hooks/useAppNewOrder';
+
+interface Props {
+  state: AppNewOrderState;
+  handlers: AppNewOrderHandlers;
+}
+
+export const AppNewOrderView = ({ state, handlers }: Props) => {
+  if (state.isLoadingInitial) {
+    return <div>Loading order session...</div>;
+  }
+
+  return (
+    <div>
+      {/* 1. Page Header */}
+      <header>
+        <h2>New Order</h2>
+        {state.params.reorderFromOrderId && (
+          <Badge>Reordering from #{state.params.reorderFromOrderId.slice(-6)}</Badge>
+        )}
+        <Button 
+          variant="ghost" 
+          onClick={handlers.handleClearOrder} 
+          disabled={Object.keys(state.build).length === 0}
+        >
+          Clear Order
+        </Button>
+      </header>
+
+      {/* 2. Customer Section */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Customer</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {!state.activeCustomer ? (
+              <div>
+                <Input 
+                  placeholder="Search by Name or Phone" 
+                  value={state.searchKeyword}
+                  onChange={handlers.handleCustomerSearchChange}
+                  onCompositionStart={handlers.handleCompositionStart}
+                  onCompositionEnd={handlers.handleCompositionEnd}
+                />
+                
+                {state.searchResults.length > 0 && (
+                  <ul>
+                    {state.searchResults.map(c => (
+                      <li key={c.id}>
+                        <Button variant="ghost" onClick={() => handlers.handleSelectCustomer(c.id)}>
+                          {c.name} - {c.phone} (Pts: {c.loyaltyPoints})
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <Dialog open={state.isCreateDialogOpen} onOpenChange={handlers.setIsCreateDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button>Add New Customer</Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Create Customer</DialogTitle>
+                    </DialogHeader>
+                    <div>
+                      <Input 
+                        placeholder="Name" 
+                        value={state.newCustomerForm.name}
+                        onChange={(e) => handlers.handleNewCustomerChange('name', e.target.value)}
+                      />
+                      <Input 
+                        placeholder="Phone (digits only)" 
+                        value={state.newCustomerForm.phone}
+                        onChange={(e) => handlers.handleNewCustomerChange('phone', e.target.value)}
+                      />
+                      <Input 
+                        placeholder="Email (optional)" 
+                        value={state.newCustomerForm.email}
+                        onChange={(e) => handlers.handleNewCustomerChange('email', e.target.value)}
+                      />
+                      <Textarea 
+                        placeholder="Dietary Notes (optional)" 
+                        value={state.newCustomerForm.dietaryNotesText}
+                        onChange={(e) => handlers.handleNewCustomerChange('dietaryNotesText', e.target.value)}
+                      />
+                      <Input 
+                        placeholder="Tags (comma separated e.g. DAIRY_FREE, VEGAN)" 
+                        value={state.dietaryTagsInput}
+                        onChange={(e) => handlers.setDietaryTagsInput(e.target.value)}
+                      />
+                      <Button onClick={handlers.handleSubmitNewCustomer}>Save & Select</Button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            ) : (
+              <div>
+                <h3>{state.activeCustomer.name}</h3>
+                <p>{state.activeCustomer.phone}</p>
+                <div>
+                  <Badge>Visit {state.activeCustomer.visitCount + 1}</Badge>
+                  <Badge>{state.activeCustomer.loyaltyPoints} Points</Badge>
+                  {state.activeCustomer.paymentPreference && (
+                    <Badge>Prefers {state.PAYMENT_METHOD_LABELS[state.activeCustomer.paymentPreference]}</Badge>
+                  )}
+                  {state.activeCustomer.dietaryTags?.map(tag => (
+                    <Badge key={tag}>{tag}</Badge>
+                  ))}
+                </div>
+                {state.activeCustomer.dietaryNotesText && (
+                  <p>Notes: {state.activeCustomer.dietaryNotesText}</p>
+                )}
+                <Button variant="link" onClick={handlers.handleClearCustomer}>Change Customer</Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 3. Loyalty & Rewards Banner */}
+      {state.activeCustomer?.isRewardAvailable && state.loyaltyProgram && (
+        <section>
+          <Card>
+            <CardContent>
+              <p>Reward Available: {state.loyaltyProgram.rewardDescription}</p>
+              <div>
+                <span>Redeem on this order</span>
+                <Switch 
+                  checked={state.rewardApplied} 
+                  onCheckedChange={handlers.setRewardApplied} 
+                />
+              </div>
+              {state.rewardApplied && !state.orderSummary.hasPremiumForReward && (
+                <p>Please select a premium topping to apply the reward.</p>
+              )}
+            </CardContent>
+          </Card>
+        </section>
+      )}
+
+      {/* 4. Menu Section: Foundation */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>1. Select Base (Required)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {state.bases.length === 0 ? (
+              <p>No bases available.</p>
+            ) : (
+              <div>
+                {state.bases.map(item => {
+                  const isSelected = (state.build[item.id] || 0) > 0;
+                  const isOOS = item.stockState === 'OUT_OF_STOCK';
+                  return (
+                    <Card key={item.id} onClick={() => !isOOS && handlers.handleSetItemQuantity(item, isSelected ? -1 : 1)}>
+                      <CardContent>
+                        <p>{item.name}</p>
+                        <p>£{item.price.toFixed(2)}</p>
+                        {isSelected && <Badge>Selected</Badge>}
+                        {isOOS && <Badge>{state.STOCK_STATE_LABELS[item.stockState]}</Badge>}
+                      </CardContent>
+                    </Card>
+                  )
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 5. Menu Section: Fillings & Toppings */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>2. Add Toppings</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {state.toppings.length === 0 ? (
+              <p>No toppings available.</p>
+            ) : (
+              <ul>
+                {state.toppings.map(item => {
+                  const qty = state.build[item.id] || 0;
+                  const isOOS = item.stockState === 'OUT_OF_STOCK';
+                  const isFreeInstance = state.rewardApplied && state.orderSummary.freeRewardItemId === item.id;
+                  
+                  return (
+                    <li key={item.id}>
+                      <div>
+                        <span>{item.name}</span>
+                        <span>+£{item.price.toFixed(2)}</span>
+                        {item.isPremiumReward && <Badge>Premium</Badge>}
+                        {isFreeInstance && <Badge>FREE</Badge>}
+                        {isOOS && <Badge>{state.STOCK_STATE_LABELS[item.stockState]}</Badge>}
+                      </div>
+                      <div>
+                        <Button disabled={isOOS || qty <= 0} onClick={() => handlers.handleSetItemQuantity(item, -1)}>-</Button>
+                        <span>{qty}</span>
+                        <Button disabled={isOOS} onClick={() => handlers.handleSetItemQuantity(item, 1)}>+</Button>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 6. Order Summary Sheet */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>3. Build Summary</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {state.orderSummary.lines.length === 0 ? (
+              <p>Order is empty.</p>
+            ) : (
+              <ul>
+                {state.orderSummary.lines.map(line => (
+                  <li key={line.id}>
+                    {line.name} x{line.qty} - £{(line.price * line.qty).toFixed(2)}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div>
+              <p>Subtotal: £{state.orderSummary.subtotal.toFixed(2)}</p>
+              {state.orderSummary.discount > 0 && (
+                <p>Loyalty Reward Applied: -£{state.orderSummary.discount.toFixed(2)}</p>
+              )}
+              <h3>Grand Total: £{state.orderSummary.total.toFixed(2)}</h3>
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 7. Payment Method Section */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>4. Payment Method</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div>
+              {(['CASH', 'CREDIT_CARD', 'ZELLE'] as PaymentMethodType[]).map(method => (
+                <Button 
+                  key={method}
+                  variant={state.paymentMethod === method ? "default" : "outline"}
+                  onClick={() => handlers.setPaymentMethod(method)}
+                >
+                  {state.PAYMENT_METHOD_LABELS[method]}
+                </Button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 8. Checkout Footer */}
+      <footer>
+        {!state.canPlaceOrder && (
+          <p>
+            {state.orderSummary.baseCount !== 1 && "Select exactly one Base. "}
+            {state.paymentMethod === null && "Select a Payment Method. "}
+            {(state.rewardApplied && !state.orderSummary.hasPremiumForReward) && "Select a premium topping for reward."}
+          </p>
+        )}
+        <Button 
+          disabled={!state.canPlaceOrder || state.isPlacingOrder} 
+          onClick={handlers.handlePlaceOrder}
+        >
+          Place Order • £{state.orderSummary.total.toFixed(2)}
+        </Button>
+      </footer>
+    </div>
+  );
+};

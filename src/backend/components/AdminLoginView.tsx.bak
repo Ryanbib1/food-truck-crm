@@ -1,0 +1,86 @@
+'use client'
+
+import React from 'react'
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import type { AdminLoginState, AdminLoginHandlers } from '@/backend/hooks/useAdminLogin'
+
+interface Props {
+  state: AdminLoginState
+  handlers: AdminLoginHandlers
+}
+
+export const AdminLoginView = ({ state, handlers }: Props) => {
+  return (
+    <main>
+      <section>
+        <Card>
+          <CardHeader>
+            <div>
+              <p>Jacket Potato POS & CRM</p>
+            </div>
+            <CardTitle>Admin Control Panel</CardTitle>
+            <CardDescription>Authorised management personnel authentication</CardDescription>
+          </CardHeader>
+          
+          <CardContent>
+            {(state.statusMessage || state.errorMessage) && (
+              <Alert variant={state.errorMessage ? "destructive" : "default"}>
+                <AlertTitle>{state.errorMessage ? "Authentication Error" : "System Notice"}</AlertTitle>
+                <AlertDescription>{state.errorMessage || state.statusMessage}</AlertDescription>
+              </Alert>
+            )}
+
+            <form onSubmit={handlers.handleSubmit}>
+              <div>
+                <Badge variant="secondary">ADMIN</Badge>
+                <span>Role Indicator</span>
+              </div>
+
+              <div>
+                <Label htmlFor="account_account">Account</Label>
+                <Input
+                  id="account_account"
+                  type="text"
+                  placeholder="Enter admin account"
+                  value={state.form.account_account}
+                  onChange={(e) => handlers.handleFormChange('account_account', e.target.value)}
+                  disabled={state.isLoading}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="account_password">Password</Label>
+                <Input
+                  id="account_password"
+                  type="password"
+                  placeholder="Enter secure password"
+                  value={state.form.account_password}
+                  onChange={(e) => handlers.handleFormChange('account_password', e.target.value)}
+                  disabled={state.isLoading}
+                />
+              </div>
+
+              <div>
+                <Button type="submit" disabled={state.isLoading}>
+                  {state.isLoading ? 'Authenticating...' : 'Access Dashboard'}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+
+          <CardFooter>
+            <p>System Access Guidance Note: Authorised management personnel only. Actions are logged.</p>
+            <Button variant="link" onClick={handlers.handleRegisterClick} disabled={state.isLoading}>
+              Register new Admin account
+            </Button>
+          </CardFooter>
+        </Card>
+      </section>
+    </main>
+  )
+}

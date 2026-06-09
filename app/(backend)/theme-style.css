@@ -1,0 +1,89 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: "Fredoka", sans-serif; /* Hero, Punch Card numbers, Big POS totals */
+  --font-header: "Nunito", sans-serif; /* Section titles, Order IDs, Customer names */
+  --font-body: "Nunito", sans-serif; /* Menu items, Dietary notes, Dense CRM data */
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Touch-friendly, tactile shadows for a bright, appetizing UI */
+  --shadow-xs: 0 2px 4px -1px rgba(62, 39, 35, 0.04); /* Small buttons, tags */
+  --shadow-sm: 0 4px 8px -2px rgba(62, 39, 35, 0.06); /* Menu items, quick actions */
+  --shadow-md: 0 8px 16px -4px rgba(62, 39, 35, 0.08); /* CRM cards, Order queue cards */
+  --shadow-lg: 0 12px 24px -6px rgba(62, 39, 35, 0.12); /* Floating Action Buttons, Modals */
+
+  /* Friendly, rounded corners for POS tablet targets */
+  --radius-sm: 0.5rem; /* Inputs, small tags */
+  --radius-md: 0.75rem; /* Standard buttons, list items */
+  --radius-lg: 1.25rem; /* Cards, Modals, large POS touch areas */
+  --radius-xl: 2rem; /* Floating Quick Checkout button */
+}
+
+@layer base {
+  :root {
+    --background: #FCF9F2; /* Creamy/buttery off-white */
+    --foreground: #3E2723; /* Deep earthy potato brown */
+    --primary: #FDB813; /* Rich butter yellow */
+    --primary-foreground: #3E2723; /* Deep brown for high contrast on yellow */
+    --secondary: #8D6E63; /* Soft baked potato skin brown */
+    --secondary-foreground: #FFFFFF;
+    --accent: #22C55E; /* Fresh herb green */
+    --accent-foreground: #FFFFFF;
+    --muted: #F4ECE1; /* Warm beige for inactive/secondary surfaces */
+    --muted-foreground: #8D6E63;
+    --destructive: #EF4444; /* Standard alert red */
+    --destructive-foreground: #FFFFFF;
+    --card: #FFFFFF;
+    --card-foreground: #3E2723;
+    --popover: #FFFFFF;
+    --popover-foreground: #3E2723;
+    --border: #E8DFD5; /* Soft warm border */
+    --input: #FFFFFF;
+    --ring: #FDB813;
+    --chart-1: #FDB813; /* Butter Yellow */
+    --chart-2: #8D6E63; /* Earthy Brown */
+    --chart-3: #22C55E; /* Herb Green */
+    --chart-4: #F97316; /* Baked Beans Orange */
+    --chart-5: #EAB308; /* Melted Cheese Gold */
+  }
+}
+
+/*
+ * Next 根布局先加载 @/index.css，再加载本文件；本文件内的 Tailwind Preflight 含 `* { border: 0 solid }`，
+ * 会作为更晚的 @layer base 覆盖 index.css 里对 border-color 的修复。必须在「本 Tailwind 入口」内、Preflight 之后
+ * 再设一次默认 border-color（前台 theme-style 已在 @layer base 中对 * 做过同类处理）。
+ */
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-border, var(--border, #d6dde8));
+  }
+}

@@ -1,0 +1,98 @@
+// PROJ_9199689c_snap_20260603_065242_454.js (generated)
+const express = require('express');
+const common = require('./_common');
+const { UnauthorizedError, ForbiddenError, runWithAuth: baseRunWithAuth } = common.BaseActionFun;
+const serializer = common.serializer;
+
+const router = express.Router();
+const actions = new Map();
+
+// Dynamic require for each action
+const registry = {
+  'src.app.actions.AppActiveQueue': require('./src.app.actions.AppActiveQueue'),
+  'src.app.actions.AppCustomerDetail': require('./src.app.actions.AppCustomerDetail'),
+  'src.app.actions.AppCustomerList': require('./src.app.actions.AppCustomerList'),
+  'src.app.actions.AppFeedbackInbox': require('./src.app.actions.AppFeedbackInbox'),
+  'src.app.actions.AppInventoryPrep': require('./src.app.actions.AppInventoryPrep'),
+  'src.app.actions.AppLocationShifts': require('./src.app.actions.AppLocationShifts'),
+  'src.app.actions.AppMenuManager': require('./src.app.actions.AppMenuManager'),
+  'src.app.actions.AppNewOrder': require('./src.app.actions.AppNewOrder'),
+  'src.app.actions.AppOrderDetail': require('./src.app.actions.AppOrderDetail'),
+  'src.app.actions.AppRevenueEtl': require('./src.app.actions.AppRevenueEtl'),
+  'src.app.actions.AppStaffLogin': require('./src.app.actions.AppStaffLogin'),
+  'src.app.actions.AppStaffRegister': require('./src.app.actions.AppStaffRegister'),
+  'src.app.actions.AppTruckDashboard': require('./src.app.actions.AppTruckDashboard'),
+  'src.backend.actions.AdminDashboard': require('./src.backend.actions.AdminDashboard'),
+  'src.backend.actions.AdminLogin': require('./src.backend.actions.AdminLogin'),
+  'src.backend.actions.AdminRegister': require('./src.backend.actions.AdminRegister'),
+  'src.backend.actions.CustomerManagement': require('./src.backend.actions.CustomerManagement'),
+  'src.backend.actions.LoyaltyProgrammeManagement': require('./src.backend.actions.LoyaltyProgrammeManagement'),
+  'src.backend.actions.MenuToppingsManagement': require('./src.backend.actions.MenuToppingsManagement'),
+  'src.backend.actions.OrderManagement': require('./src.backend.actions.OrderManagement'),
+  'src.backend.actions.ProjectInitialization': require('./src.backend.actions.ProjectInitialization'),
+};
+
+// Register actions
+for (const [moduleName, mod] of Object.entries(registry)) {
+  for (const [fnName, fn] of Object.entries(mod)) {
+    if (typeof fn === 'function') {
+      actions.set(`${moduleName}.${fnName}`, fn);
+    }
+  }
+}
+
+// Auth module selection
+// 注意：app/(backend)/ 目录下的 action 生成的 actionName 格式为 "app.backend.xxx"，
+// 必须优先匹配 .backend.，否则会被 startsWith('app.') 错误路由到 appAuth
+function getAuthModule(actionName) {
+  if (actionName.includes('.frontend.') || actionName.startsWith('frontend.')) return common.frontendAuth;
+  if (actionName.includes('.backend.') || actionName.startsWith('backend.')) return common.backendAuth;
+  if (actionName.includes('.app.') || actionName.startsWith('app.')) return common.appAuth;
+  return common.backendAuth;
+}
+
+// RPC route (preserving existing bundled-entry.ts logic)
+router.post('/', async (req, res) => {
+  try {
+    const { actionName, args } = req.body;
+    const fn = actions.get(actionName);
+    if (!fn) {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+
+    const authModule = getAuthModule(actionName);
+    const { parseToken } = authModule;
+    const runWithAuth = authModule.runWithAuth || baseRunWithAuth;
+
+    const token = req.headers.authorization?.replace('Bearer ', '');
+    const authContext = token ? await parseToken(token) : null;
+
+    const result = await runWithAuth(authContext, async () => {
+      return fn(...(serializer.deserialize(args)));
+    });
+
+    if (authContext && authContext.role) {
+      const roleValue = Array.isArray(authContext.role)
+        ? JSON.stringify(authContext.role)
+        : String(authContext.role);
+      res.setHeader('X-Auth-Role', roleValue);
+    }
+
+    res.json(serializer.serialize(result));
+  } catch (e) {
+    if (e instanceof UnauthorizedError || e.name === 'UnauthorizedError') {
+      res.status(401).json({ error: e.message || '请登录' });
+      return;
+    }
+    if (e instanceof ForbiddenError || e.name === 'ForbiddenError') {
+      res.status(403).json({ error: e.message || '权限不足' });
+      return;
+    }
+    console.error('RPC Error:', e);
+    res.status(500).json({ error: e?.message ?? 'Unknown error' });
+  }
+});
+
+const PROJECT_ID = 'PROJ_9199689c_snap_20260603_065242_454';
+module.exports = { path: `/rpc/${PROJECT_ID}`, router };

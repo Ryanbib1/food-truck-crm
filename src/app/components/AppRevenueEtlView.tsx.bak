@@ -1,0 +1,85 @@
+'use client'
+
+import React from 'react';
+import { Clock, CheckCircle2, Receipt } from 'lucide-react';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import type { AppRevenueEtlState, AppRevenueEtlHandlers } from '@/app/hooks/useAppRevenueEtl';
+
+interface Props {
+  state: AppRevenueEtlState;
+  handlers: AppRevenueEtlHandlers;
+}
+
+export const AppRevenueEtlView = ({ state, handlers }: Props) => {
+  const { loading, statusData, statusLabels } = state;
+  const { handleReturnToDashboard } = handlers;
+
+  if (loading) {
+    return (
+      <main>
+        <Skeleton />
+        <Skeleton />
+        <Skeleton />
+        <Skeleton />
+      </main>
+    );
+  }
+
+  if (!statusData) {
+    return (
+      <main>
+        <p>No revenue data structure found.</p>
+      </main>
+    );
+  }
+
+  return (
+    <main>
+      <header>
+        <Receipt />
+        <h1>Revenue Processing</h1>
+        <p>Your financial ingredients and data exports.</p>
+      </header>
+
+      <section>
+        <Card>
+          <CardHeader>
+            <Badge variant="secondary">
+              <Clock />
+              <span>{statusLabels[statusData.etl_status]}</span>
+            </Badge>
+          </CardHeader>
+          
+          <CardContent>
+            <img 
+              alt="A jacket potato sitting next to a neat stack of paper receipts or a pie chart made of melting butter." 
+            />
+            
+            <article>
+              <CardTitle>Cooking up your data tools...</CardTitle>
+              <ul>
+                {statusData.etl_features.map((feature) => (
+                  <li key={feature.feature_id}>
+                    <CheckCircle2 />
+                    <span>{feature.feature_name}</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          </CardContent>
+        </Card>
+      </section>
+
+      <footer>
+        <Button onClick={handleReturnToDashboard} size="lg" variant="default">
+          Back to Dashboard
+        </Button>
+      </footer>
+    </main>
+  );
+};
+
+export default AppRevenueEtlView;

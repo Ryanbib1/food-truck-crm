@@ -1,0 +1,169 @@
+'use client'
+import React from 'react'
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import type { FileTreeNode, FileNodeType } from '@/backend/actions/ProjectInitialization'
+import type { ProjectInitializationState, ProjectInitializationHandlers } from '@/backend/hooks/useProjectInitialization'
+
+// ===== 枚举映射 =====
+const FILE_NODE_TYPE_LABELS: Record<FileNodeType, string> = {
+  file: 'File',
+  directory: 'Directory'
+}
+
+// ===== 辅助组件 =====
+function FileTreeRenderer({ nodes }: { nodes?: FileTreeNode[] }) {
+  if (!nodes || nodes.length === 0) {
+    return null
+  }
+  return (
+    <ul>
+      {nodes.map((node, index) => (
+        <li key={`${node.node_name}-${index}`}>
+          <span>
+            {node.node_type === 'directory' ? '📁' : '📄'} {node.node_name}
+          </span>
+          {node.children && node.children.length > 0 && (
+            <FileTreeRenderer nodes={node.children} />
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+interface Props {
+  state: ProjectInitializationState
+  handlers: ProjectInitializationHandlers
+}
+
+export const ProjectInitializationView = ({ state, handlers }: Props) => {
+  const { data, isLoading, activeTab } = state
+  const { handleReturnToDashboard, setActiveTab } = handlers
+
+  if (isLoading) {
+    return (
+      <main>
+        <p>Loading project blueprint...</p>
+      </main>
+    )
+  }
+
+  if (!data) {
+    return (
+      <main>
+        <p>No project initialization data available.</p>
+        <Button onClick={handleReturnToDashboard}>
+          Return to Admin Dashboard
+        </Button>
+      </main>
+    )
+  }
+
+  return (
+    <main>
+      <header>
+        <Button onClick={handleReturnToDashboard} variant="default">
+          Return to Admin Dashboard
+        </Button>
+      </header>
+
+      <section>
+        {/* Left Column Structure */}
+        <aside>
+          <Card>
+            <CardHeader>
+              <CardTitle>Architecture Overview</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul>
+                {data.architecture_info?.tech_stack?.map((tech, index) => (
+                  <li key={index}>{tech}</li>
+                ))}
+              </ul>
+              <p>{data.architecture_info?.description}</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Directory Structure</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <FileTreeRenderer nodes={data.directory_structure} />
+            </CardContent>
+          </Card>
+        </aside>
+
+        {/* Right Column Setup & Config */}
+        <article>
+          <Card>
+            <CardHeader>
+              <CardTitle>Initialization Commands</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <h6>Environment Setup</h6>
+              <pre>{data.shell_commands?.command_setup}</pre>
+              
+              <h6>Dependency Installation</h6>
+              <pre>{data.shell_commands?.command_install}</pre>
+              
+              <h6>Initial Run</h6>
+              <pre>{data.shell_commands?.command_run}</pre>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Database Checklist</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <h6>Prisma Schema Foundation Tasks</h6>
+              <ul>
+                {data.database_checklist?.task_prisma?.map((task, index) => (
+                  <li key={index}>{task}</li>
+                ))}
+              </ul>
+
+              <h6>API Service Alignment Tasks</h6>
+              <ul>
+                {data.database_checklist?.task_api?.map((task, index) => (
+                  <li key={index}>{task}</li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Starter Configurations</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Tabs value={activeTab} onValueChange={setActiveTab}>
+                <TabsList>
+                  <TabsTrigger value="frontend">Frontend</TabsTrigger>
+                  <TabsTrigger value="backend">Backend</TabsTrigger>
+                  <TabsTrigger value="environment">Environment Files</TabsTrigger>
+                  <TabsTrigger value="docker">Docker Services</TabsTrigger>
+                </TabsList>
+                <TabsContent value="frontend">
+                  <pre>{data.boilerplate_snippets?.snippet_frontend}</pre>
+                </TabsContent>
+                <TabsContent value="backend">
+                  <pre>{data.boilerplate_snippets?.snippet_backend}</pre>
+                </TabsContent>
+                <TabsContent value="environment">
+                  <pre>{data.boilerplate_snippets?.snippet_environment}</pre>
+                </TabsContent>
+                <TabsContent value="docker">
+                  <pre>{data.boilerplate_snippets?.snippet_docker}</pre>
+                </TabsContent>
+              </Tabs>
+            </CardContent>
+          </Card>
+        </article>
+      </section>
+    </main>
+  )
+}

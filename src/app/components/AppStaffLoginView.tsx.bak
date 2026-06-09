@@ -1,0 +1,99 @@
+'use client'
+
+import React from 'react';
+import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import type { AppStaffLoginState, AppStaffLoginHandlers } from '@/app/hooks/useAppStaffLogin'
+
+interface Props {
+  state: AppStaffLoginState;
+  handlers: AppStaffLoginHandlers;
+}
+
+export const AppStaffLoginView = ({ state, handlers }: Props) => {
+  const { formFields, isLoading, errorMessage, roleLabels } = state;
+  const { handleFormChange, handleSubmit, handleRegisterNavigation } = handlers;
+
+  return (
+    <main>
+      <header>
+        <h1>Welcome to the Stand</h1>
+        <p>Ready for service? Log in to fire up the oven.</p>
+      </header>
+
+      <section>
+        <Tabs value={formFields.login_role}>
+          <TabsList>
+            <TabsTrigger value="STAFF" disabled={false}>
+              {roleLabels.STAFF}
+            </TabsTrigger>
+            <TabsTrigger value="ADMIN" disabled={true}>
+              {roleLabels.ADMIN}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        <form onSubmit={handleSubmit}>
+          <div>
+            <Label htmlFor="accountInput">Account ID or Email</Label>
+            <Input
+              id="accountInput"
+              type="text"
+              placeholder="Enter your account or email"
+              value={formFields.login_account}
+              onChange={(e) => handleFormChange('login_account', e.target.value)}
+              disabled={isLoading}
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="passwordInput">Password</Label>
+            <Input
+              id="passwordInput"
+              type="password"
+              placeholder="Enter your password"
+              value={formFields.login_password}
+              onChange={(e) => handleFormChange('login_password', e.target.value)}
+              disabled={isLoading}
+            />
+          </div>
+
+          {errorMessage && (
+            <div>
+              <p>{errorMessage}</p>
+            </div>
+          )}
+
+          <div>
+            <Button 
+              type="submit" 
+              disabled={isLoading}
+            >
+              {isLoading ? 'Starting...' : 'Start Shift'}
+            </Button>
+          </div>
+        </form>
+      </section>
+
+      <aside>
+        <div>
+          <p>📱 Tablet/Counter Setup: Please ensure device orientation is locked.</p>
+        </div>
+        <div>
+          <span>New to the crew? </span>
+          <Button 
+            variant="link" 
+            onClick={handleRegisterNavigation}
+            disabled={isLoading}
+          >
+            Register here
+          </Button>
+        </div>
+      </aside>
+    </main>
+  );
+};
+
+export default AppStaffLoginView;

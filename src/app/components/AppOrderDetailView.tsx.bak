@@ -1,0 +1,195 @@
+'use client'
+
+import React from 'react';
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import type { AppOrderDetailState, AppOrderDetailHandlers } from '@/app/hooks/useAppOrderDetail';
+
+interface Props {
+  state: AppOrderDetailState;
+  handlers: AppOrderDetailHandlers;
+}
+
+export const AppOrderDetailView = ({ state, handlers }: Props) => {
+  const { 
+    isLoading, 
+    isActionLoading, 
+    orderData, 
+    baseItem, 
+    toppings, 
+    buttonActionConfig,
+    STATUS_LABELS,
+    PAYMENT_METHOD_LABELS,
+    currencyFormatter,
+    dateFormatter 
+  } = state;
+
+  const { handleAdvanceStatus, handleBackToDashboard } = handlers;
+
+  if (isLoading) {
+    return (
+      <div>
+        <p>Loading order details...</p>
+      </div>
+    );
+  }
+
+  if (!orderData) {
+    return (
+      <div>
+        <p>Order not found or an error occurred.</p>
+        <Button onClick={handleBackToDashboard}>
+          Return to Dashboard
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <main>
+      {/* 1. Implicit Header Information via raw text */}
+      <header>
+        <h2>Order #{orderData.order_number}</h2>
+        <span>{dateFormatter.format(new Date(orderData.order_created_at))}</span>
+      </header>
+
+      {/* 2. Main Scrollable Content */}
+      <article>
+        
+        {/* A. Customer & Context Card */}
+        <section>
+          <header>
+            <h3>{orderData.customer_snapshot?.name || 'Walk-in Customer'}</h3>
+            <Badge variant="outline">{STATUS_LABELS[orderData.order_status]}</Badge>
+          </header>
+          
+          <ul>
+            {orderData.customer_snapshot?.paymentPreference && (
+              <li>
+                <Badge variant="secondary">
+                  💳 {PAYMENT_METHOD_LABELS[orderData.customer_snapshot.paymentPreference]}
+                </Badge>
+              </li>
+            )}
+            {orderData.customer_snapshot?.dietaryTags?.map((tag) => (
+              <li key={tag}>
+                <Badge variant="secondary">🌱 {tag}</Badge>
+              </li>
+            ))}
+          </ul>
+
+          {orderData.customer_snapshot?.dietaryNotesText && (
+            <aside>
+              <p><strong>Dietary Notes:</strong> {orderData.customer_snapshot.dietaryNotesText}</p>
+            </aside>
+          )}
+        </section>
+
+        {/* B. The Build Breakdown Card */}
+        <section>
+          <h3>Order Build</h3>
+          
+          {/* Base Item */}
+          {baseItem && (
+            <div>
+              <strong>{baseItem.item_name}</strong>
+              <span>{currencyFormatter.format(baseItem.item_unit_price)}</span>
+            </div>
+          )}
+
+          {/* Toppings List */}
+          {toppings.length > 0 && (
+            <ul>
+              {toppings.map((topping) => (
+                <li key={topping.item_id}>
+                  <span>+ {topping.item_name} (x{topping.item_quantity})</span>
+                  {topping.item_is_reward_free ? (
+                    <Badge variant="default">Reward Applied (Free)</Badge>
+                  ) : (
+                    <span>{currencyFormatter.format(topping.item_line_total)}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <Separator />
+
+          {/* Totals Area */}
+          <dl>
+            <dt>Subtotal</dt>
+            <dd>{currencyFormatter.format(orderData.order_subtotal_price)}</dd>
+
+            {orderData.order_reward_discount > 0 && (
+              <>
+                <dt>Reward Discount</dt>
+                <dd>-{currencyFormatter.format(orderData.order_reward_discount)}</dd>
+              </>
+            )}
+
+            <dt><strong>Total Price</strong></dt>
+            <dd><strong>{currencyFormatter.format(orderData.order_total_price)}</strong></dd>
+          </dl>
+        </section>
+
+        {/* C. Loyalty Scheme Ledger Card */}
+        <section>
+          <h3>Loyalty Ledger</h3>
+          <dl>
+            {orderData.order_reward_applied && (
+              <>
+                <dt>Reward Cost</dt>
+                <dd>-{orderData.order_loyalty_redeemed} pts</dd>
+              </>
+            )}
+            
+            <dt>Order Completion</dt>
+            <dd>+{orderData.order_loyalty_earned} pts</dd>
+            
+            {orderData.customer_current_points !== null && (
+              <>
+                <dt><strong>New Balance</strong></dt>
+                <dd><strong>{orderData.customer_current_points} pts</strong></dd>
+              </>
+            )}
+          </dl>
+        </section>
+
+      </article>
+
+      {/* 3. Sticky Preparation & Action Footer */}
+      <footer>
+        {/* Preparation Progress Tracker */}
+        <nav>
+          <ol>
+            <li>
+              <Badge variant={orderData.order_status === 'TODO' ? 'default' : 'outline'}>
+                {STATUS_LABELS['TODO']}
+              </Badge>
+            </li>
+            <li>
+              <Badge variant={orderData.order_status === 'IN_PROGRESS' ? 'default' : 'outline'}>
+                {STATUS_LABELS['IN_PROGRESS']}
+              </Badge>
+            </li>
+            <li>
+              <Badge variant={orderData.order_status === 'DONE' ? 'default' : 'outline'}>
+                {STATUS_LABELS['DONE']}
+              </Badge>
+            </li>
+          </ol>
+        </nav>
+
+        {/* Main Action Button */}
+        <Button 
+          variant={buttonActionConfig.variant}
+          disabled={buttonActionConfig.disabled || isActionLoading}
+          onClick={handleAdvanceStatus}
+        >
+          {isActionLoading ? 'Processing...' : buttonActionConfig.text}
+        </Button>
+      </footer>
+    </main>
+  );
+};
